@@ -23,27 +23,25 @@ function App() {
         <BrowserRouter basename="/">
           <Toaster position="bottom-right" />
           <Routes>
-            <Route path="/" element={<Body />}>
-              <Route
-                index
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-
-              <Route
-                path="profile"
-                element={
-                  <ProtectedRoute>
-                    <ProfileEdit />
-                  </ProtectedRoute>
-                }
-              />
-            </Route>
+            {/* Public Pages */}
             <Route path="login" element={<Auth />} />
-            <Route path="*" element={<Error />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+
+            {/* Protected Main Layout */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <Body />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Dashboard />} />
+              <Route path="profile" element={<ProfileEdit />} />
+            </Route>
+
+            {/* Other Protected Pages */}
             <Route
               path="community"
               element={
@@ -60,8 +58,6 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
             <Route
               path="/change-password"
               element={
@@ -70,6 +66,8 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route path="*" element={<Error />} />
           </Routes>
         </BrowserRouter>
       </ThemeProvider>
