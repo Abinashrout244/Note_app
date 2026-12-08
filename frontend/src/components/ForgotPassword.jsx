@@ -1,73 +1,174 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronLeft } from "lucide-react";
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { ThemeContext } from "../utils/ThemeContext";
 const ForgotPassword = () => {
   const [emailId, setEmailId] = useState("");
   const [message, setMessage] = useState("");
+  const [hasError, setHasError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSubmitting(true);
+    setMessage("");
+    setHasError(false);
 
     try {
       const res = await axios.post(
         BASE_URL + "/api/auth/forgot-password",
-        { emailId },
+        { emailId: emailId.trim().toLowerCase() },
         { withCredentials: true },
       );
 
       setMessage(res.data.message);
 
-      setTimeout(() => {
-        navigate("/reset-password", { state: { emailId } });
-      }, 1500);
+      navigate("/reset-password", { state: { emailId: emailId.trim().toLowerCase() } });
     } catch (error) {
-      setMessage("Something went wrong");
+      setHasError(true);
+      setMessage(error.response?.data?.message || "Unable to send the reset code. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const { theme } = useContext(ThemeContext);
+  const isDark = theme === "Dark";
+
   return (
-    <div className="relative min-h-screen bg-linear-to-br from-indigo-50 via-purple-50 to-pink-100 flex justify-center items-center px-4 py-8">
+    <div
+      className={`relative flex min-h-screen flex-col justify-center px-4 py-12 transition-colors duration-200 ${
+        isDark ? "bg-[#0b0f17] text-zinc-100" : "bg-white text-zinc-900"
+      }`}
+    >
+      {/* Minimal Top-Left Back Pill */}
       <button
-        onClick={() => (window.location.href = "/")} // Navigate to home page
-        className="absolute top-6 left-6 flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-semibold transition-colors duration-300"
+        type="button"
+        onClick={() => (window.location.href = "/login")}
+        className={`group absolute top-6 left-6 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+          isDark
+            ? "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/10 hover:text-white"
+            : "border-zinc-200/80 bg-zinc-50/80 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900"
+        }`}
       >
-        <ChevronLeft />
-        Back
+        <ChevronLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
+        <span>Back to Login</span>
       </button>
 
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md bg-white/80 backdrop-blur-xl border border-white/40 p-8 sm:p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] space-y-6 transition-all duration-500"
-      >
-        <h2 className="text-3xl font-bold text-center text-gray-800 tracking-tight">
-          Forgot Password
-        </h2>
+      {/* Centered Form Container */}
+      <div className="mx-auto w-full max-w-sm">
+        {/* Header */}
+        <div className="mb-8 text-center">
+          <div
+            className={`mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border ${
+              isDark
+                ? "border-white/10 bg-white/[0.03] text-indigo-400"
+                : "border-zinc-200/80 bg-zinc-50 text-indigo-600"
+            }`}
+          >
+            {/* Crisp Mail / Recovery SVG */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+            >
+              <rect width="20" height="16" x="2" y="4" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          </div>
 
-        <input
-          type="email"
-          placeholder="Enter your email"
-          value={emailId}
-          onChange={(e) => setEmailId(e.target.value)}
-          required
-          className="w-full p-3 sm:p-4 rounded-xl border border-gray-200 bg-white/70 focus:ring-4 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all duration-300 shadow-sm"
-        />
-
-        <button
-          type="submit"
-          className="w-full py-3 sm:py-4 bg-linear-to-r from-indigo-500 via-blue-500 to-purple-500 text-white rounded-xl font-semibold shadow-lg hover:shadow-2xl hover:scale-[1.02] transition-all duration-300"
-        >
-          Send OTP
-        </button>
-
-        {message && (
-          <p className="mt-3 text-sm text-center text-green-600 font-medium">
-            {message}
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Forgot password?
+          </h1>
+          <p
+            className={`mt-1.5 text-sm ${
+              isDark ? "text-zinc-400" : "text-zinc-500"
+            }`}
+          >
+            Enter your registered email and we’ll send you a one-time
+            verification code.
           </p>
-        )}
-      </form>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="emailId"
+              className={`mb-1.5 block text-xs font-medium ${
+                isDark ? "text-zinc-400" : "text-zinc-500"
+              }`}
+            >
+              Email Address
+            </label>
+            <input
+              id="emailId"
+              type="email"
+              placeholder="you@example.com"
+              value={emailId}
+              onChange={(e) => setEmailId(e.target.value)}
+              required
+              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition focus:ring-4 focus:ring-indigo-500/10 ${
+                isDark
+                  ? "border-white/10 bg-white/[0.03] text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-400/60"
+                  : "border-zinc-200/90 bg-zinc-50/70 text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-400 focus:bg-white"
+              }`}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={!emailId.trim() || isSubmitting}
+            className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 ${
+              isDark
+                ? "bg-white text-zinc-950 shadow-sm hover:bg-zinc-200"
+                : "bg-zinc-900 text-white shadow-sm hover:bg-indigo-600"
+            }`}
+          >
+            {isSubmitting ? "Sending…" : "Send OTP"}
+          </button>
+
+          {message && (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 text-center text-xs font-medium ${
+                !hasError && isDark
+                  ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                  : hasError
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {message}
+            </div>
+          )}
+        </form>
+
+        {/* Footer Note */}
+        <p
+          className={`mt-7 text-center text-xs ${
+            isDark ? "text-zinc-500" : "text-zinc-400"
+          }`}
+        >
+          Remembered your password?{" "}
+          <a
+            href="/login"
+            className={`font-semibold transition-colors ${
+              isDark
+                ? "text-zinc-200 hover:text-indigo-400"
+                : "text-zinc-900 hover:text-indigo-600"
+            }`}
+          >
+            Sign in
+          </a>
+        </p>
+      </div>
     </div>
   );
 };

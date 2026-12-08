@@ -6,13 +6,27 @@ import { deleteNote } from "../utils/NoteSlice";
 import { motion } from "framer-motion";
 import { ThemeContext } from "../utils/ThemeContext";
 import toast from "react-hot-toast";
+import { Pencil, Trash2 } from "lucide-react";
 
 export default function NoteCard({ note, modal }) {
   const dispatch = useDispatch();
-  const createNote = new Date(note?.createdAt).toLocaleDateString();
-  const updateNote = new Date(note?.updatedAt).toLocaleDateString();
   const { theme } = useContext(ThemeContext);
-  const isUpdated = createNote !== updateNote;
+  const isDark = theme === "Dark";
+
+  // Edited more than a second after creation
+  const isUpdated =
+    new Date(note?.updatedAt) - new Date(note?.createdAt) > 1000;
+  const stamp = new Date(isUpdated ? note.updatedAt : note.createdAt);
+  const date = stamp.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const time = stamp.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
   const handleDelete = async () => {
     try {
       const res = await axios.delete(
@@ -26,31 +40,46 @@ export default function NoteCard({ note, modal }) {
       console.log(err.response);
     }
   };
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      whileHover={{ y: -6 }}
-      transition={{ duration: 0.3 }}
-      className={` ${theme === "Light" ? "bg-white/70" : "bg-slate-900"} backdrop-blur-xl p-6 rounded-3xl shadow-lg hover:shadow-2xl border border-white/40 transition-all duration-300 w-full max-w-md mx-auto`}
+      exit={{ opacity: 0, scale: 0.96 }}
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.25 }}
+      className={`flex h-full w-full flex-col rounded-2xl border p-5 transition-[border-color,box-shadow] duration-200 ${
+        isDark
+          ? "border-white/5 bg-slate-900 hover:border-white/15"
+          : "border-zinc-200 bg-white hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/5"
+      }`}
     >
       <h3
-        className={`${theme === "Light" ? "text-slate-800" : "text-gray-300"} font-bold text-xl uppercase`}
+        className={`text-lg font-semibold leading-snug tracking-tight ${
+          isDark ? "text-zinc-100" : "text-zinc-900"
+        }`}
       >
         {note.title}
       </h3>
 
-      <p className="text-gray-500 mt-3 leading-relaxed capitalize">
+      <p
+        className={`mt-2 line-clamp-4 text-[15px] leading-relaxed ${
+          isDark ? "text-zinc-400" : "text-zinc-600"
+        }`}
+      >
         {note.content}
       </p>
 
       {note.tags && note.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {note.tags.map((tag, index) => (
             <span
               key={index}
-              className="text-xs bg-linear-to-r from-indigo-500 to-purple-500 text-white px-3 py-1 rounded-full shadow-md hover:scale-105 transition"
+              className={`rounded-md px-2 py-0.5 text-xs font-medium ${
+                isDark
+                  ? "bg-indigo-500/15 text-indigo-300"
+                  : "bg-indigo-50 text-indigo-600"
+              }`}
             >
               #{tag}
             </span>
@@ -58,36 +87,35 @@ export default function NoteCard({ note, modal }) {
         </div>
       )}
 
-      <div className="flex gap-3 mt-6">
-        <button
-          onClick={modal}
-          className="flex-1 px-4 py-2 bg-linear-to-r from-blue-500 to-indigo-500 text-white rounded-xl text-sm font-medium shadow-md hover:scale-105 hover:shadow-lg transition-all duration-200"
-        >
-          Edit
-        </button>
+      <div
+        className={`mt-auto flex items-center justify-between gap-3 border-t pt-4 ${
+          isDark ? "border-white/5" : "border-zinc-100"
+        } ${note.tags?.length ? "mt-5" : "mt-5"}`}
+      >
+        <p className="text-xs leading-5 text-zinc-500">
+          {isUpdated ? "Edited" : "Created"} {date}
+          <br />
+          <span className="text-zinc-400">{time}</span>
+        </p>
 
-        <button
-          onClick={handleDelete}
-          className="flex-1 px-4 py-2 bg-linear-to-r from-red-500 to-pink-500 text-white rounded-xl text-sm font-medium shadow-md hover:scale-105 hover:shadow-lg transition-all duration-200"
-        >
-          Delete
-        </button>
-      </div>
-
-      <div className="text-slate-400 text-xs pt-4 flex justify-end gap-3 border-t mt-6">
-        {isUpdated ? (
-          <>
-            <p className="text-xs font-semibold">Create At..</p>
-            <span>{new Date(note.createdAt).toLocaleDateString()}</span>
-            <span>{new Date(note.createdAt).toLocaleTimeString()}</span>
-          </>
-        ) : (
-          <>
-            <p className="text-xs font-semibold">Updated At..</p>
-            <span>{new Date(note.updatedAt).toLocaleDateString()}</span>
-            <span>{new Date(note.updatedAt).toLocaleTimeString()}</span>
-          </>
-        )}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={modal}
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition active:scale-95 ${
+              isDark
+                ? "text-zinc-300 hover:bg-white/5 hover:text-white"
+                : "text-zinc-600 hover:bg-indigo-50 hover:text-indigo-600"
+            }`}
+          >
+            <Pencil size={14} /> Edit
+          </button>
+          <button
+            onClick={handleDelete}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-500 transition hover:bg-red-500/10 active:scale-95"
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        </div>
       </div>
     </motion.div>
   );

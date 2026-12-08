@@ -8,7 +8,65 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 import axios from "axios";
 import { setNotes } from "../utils/NoteSlice";
 import { ThemeContext } from "../utils/ThemeContext";
-import SideCrad from "./SideCrad";
+
+const TONES = {
+  indigo: {
+    light: "bg-indigo-50 text-indigo-600",
+    dark: "bg-indigo-500/15 text-indigo-300",
+  },
+  emerald: {
+    light: "bg-emerald-50 text-emerald-600",
+    dark: "bg-emerald-500/15 text-emerald-300",
+  },
+  amber: {
+    light: "bg-amber-50 text-amber-600",
+    dark: "bg-amber-400/15 text-amber-300",
+  },
+};
+
+function SideItem({ name, value, desc, Icon, tone, isDark }) {
+  const chip = TONES[tone][isDark ? "dark" : "light"];
+  return (
+    <div
+      className={`group rounded-2xl border p-4 transition-colors ${
+        isDark
+          ? "border-white/5 bg-white/[0.03] hover:border-white/15"
+          : "border-zinc-200 bg-white hover:border-indigo-300"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <span
+          className={`grid h-10 w-10 place-items-center rounded-xl ${chip}`}
+        >
+          <Icon size={18} />
+        </span>
+        <span
+          className={`text-sm font-medium ${isDark ? "text-zinc-400" : "text-zinc-500"}`}
+        >
+          {name}
+        </span>
+      </div>
+
+      {value !== undefined && (
+        <p className="mt-3 text-4xl font-semibold tabular-nums tracking-tight">
+          {value}
+        </p>
+      )}
+
+      {desc && (
+        <p
+          className={`mt-3 text-[15px] font-medium leading-snug transition-colors ${
+            isDark
+              ? "text-zinc-100 group-hover:text-indigo-300"
+              : "text-zinc-800 group-hover:text-indigo-600"
+          }`}
+        >
+          {desc}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const [openModal, setOpenModal] = useState(false);
@@ -17,6 +75,7 @@ export default function Dashboard() {
   const [dashTitle, setDashTitle] = useState("Add Notes");
 
   const { filteredNotes, theme } = useContext(ThemeContext);
+  const isDark = theme === "Dark";
 
   const dispatch = useDispatch();
   const fetch_Notes = async () => {
@@ -58,60 +117,118 @@ export default function Dashboard() {
 
   return (
     <div
-      className={`${theme === "Light" ? "bg-linear-to-br from-gray-100 to-indigo-50 " : "bg-slate-800"} min-h-screen`}
+      className={`min-h-screen ${
+        isDark ? "bg-slate-950 text-zinc-100" : "bg-zinc-50 text-zinc-900"
+      }`}
     >
+      {/* Mobile menu button */}
       <button
         onClick={() => setSidebarOpen(true)}
-        className="md:hidden fixed top-20 left-4 z-40 bg-white p-2 rounded-lg shadow"
+        aria-label="Open menu"
+        className={`fixed left-4 top-20 z-30 rounded-lg border p-2 transition active:scale-95 md:hidden ${
+          isDark
+            ? "border-white/10 bg-slate-900 text-zinc-300"
+            : "border-zinc-200 bg-white text-zinc-600"
+        }`}
       >
-        <Menu size={22} />
+        <Menu size={20} />
       </button>
 
-      {/* SIDEBAR */}
+      {/* Mobile backdrop */}
       <div
-        className={`${
-          theme === "Light" ? "bg-white/80" : "bg-slate-800"
-        } fixed top-16 left-0 h-[calc(100vh-4rem)] w-64 md:w-1/5 backdrop-blur-xl border-r border-gray-200 shadow-xl p-6 transition-transform duration-300 z-40 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0`}
+        onClick={() => setSidebarOpen(false)}
+        className={`fixed inset-0 z-30 bg-black/40 transition-opacity duration-300 md:hidden ${
+          sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      />
+
+      {/* SIDEBAR */}
+      <aside
+        className={`fixed left-0 top-16 z-40 h-[calc(100vh-4rem)] w-72 overflow-y-auto border-r p-5 backdrop-blur-xl transition-transform duration-300 md:w-1/5 md:min-w-64 md:translate-x-0 ${
+          isDark
+            ? "border-white/5 bg-slate-900/60"
+            : "border-zinc-200/80 bg-white/70"
+        } ${sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"} md:shadow-none`}
       >
-        {/* Mobile Close Button */}
-        <div className="flex justify-between items-center md:hidden mb-4">
-          <h2 className="font-bold text-lg">Menu</h2>
-          <button onClick={() => setSidebarOpen(false)}>
+        {/* Mobile close */}
+        <div className="mb-4 flex items-center justify-between md:hidden">
+          <h2 className="font-semibold">Menu</h2>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close menu"
+            className={`rounded-lg p-1.5 transition ${isDark ? "hover:bg-white/5" : "hover:bg-zinc-100"}`}
+          >
             <X size={20} />
           </button>
         </div>
 
-        {/* Sidebar Header */}
-        <h2 className="text-2xl font-bold mb-6 bg-linear-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+        <h2 className="mb-5 px-1 text-lg font-semibold tracking-tight">
           Dashboard
         </h2>
 
-        <SideCrad name="Total Notes" value={notes?.length} Icon={FileText} />
-        <Link to="/community">
-          <SideCrad name="Community" desc="Enter Community" Icon={Users} />
-        </Link>
-
-        <Link to="/chat">
-          <SideCrad
-            name="Chat_Bot"
-            desc=" Ask Anything To the ChatBot"
-            Icon={MessageCircle}
+        <div className="space-y-3">
+          <SideItem
+            name="Total notes"
+            value={notes?.length ?? 0}
+            Icon={FileText}
+            tone="indigo"
+            isDark={isDark}
           />
-        </Link>
-      </div>
+          <Link to="/community" className="block">
+            <SideItem
+              name="Community"
+              desc="Enter community"
+              Icon={Users}
+              tone="emerald"
+              isDark={isDark}
+            />
+          </Link>
+          <Link to="/chat" className="block">
+            <SideItem
+              name="Chatbot"
+              desc="Ask anything to the chatbot"
+              Icon={MessageCircle}
+              tone="amber"
+              isDark={isDark}
+            />
+          </Link>
+        </div>
+      </aside>
 
-      <div className="pt-24 p-6 md:ml-[20%]">
+      {/* NOTES */}
+      <main className="px-6 pb-28 pt-24 md:ml-[20%] md:px-8">
         {filteredNotes.length === 0 ? (
-          <div className="flex flex-col items-center justify-center mt-24 text-gray-500">
-            <FileText size={50} className="mb-4 opacity-50" />
-            <p className="text-lg">
-              No notes yet. Click the + button to create one.
+          <div className="mx-auto flex max-w-md flex-col items-center justify-center px-4 py-24 text-center">
+            <div
+              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors ${
+                isDark
+                  ? "border-white/10 bg-white/[0.03] text-indigo-400"
+                  : "border-zinc-200/80 bg-zinc-50 text-indigo-600"
+              }`}
+            >
+              <FileText size={20} strokeWidth={1.75} />
+            </div>
+
+            <h3
+              className={`text-base font-semibold tracking-tight ${
+                isDark ? "text-zinc-100" : "text-zinc-900"
+              }`}
+            >
+              No notes yet
+            </h3>
+
+            <p
+              className={`mt-1.5 max-w-xs text-xs leading-relaxed ${
+                isDark ? "text-zinc-500" : "text-zinc-400"
+              }`}
+            >
+              Create your first note using the{" "}
+              <span className="font-medium">+</span> button above, or clear any
+              active search filter.
             </p>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredNotes.map((note) => (
               <NoteCard
                 key={note._id}
@@ -121,13 +238,15 @@ export default function Dashboard() {
             ))}
           </div>
         )}
-      </div>
+      </main>
 
+      {/* Add button */}
       <button
         onClick={() => openAddModal()}
-        className="fixed bottom-8 right-8 bg-linear-to-r from-indigo-600 to-purple-600 text-white rounded-full h-16 w-16 flex items-center justify-center shadow-2xl hover:scale-110 transition"
+        aria-label="Add note"
+        className="fixed bottom-8 right-8 z-30 grid h-14 w-14 place-items-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition hover:-translate-y-0.5 hover:bg-indigo-500 active:scale-95"
       >
-        <Plus size={26} />
+        <Plus size={24} />
       </button>
 
       {openModal && (

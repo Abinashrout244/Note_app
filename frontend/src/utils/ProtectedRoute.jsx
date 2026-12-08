@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { addUser, removeUser } from "./UserSlice";
+import Loader from "../components/Loader";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -53,17 +54,7 @@ const ProtectedRoute = ({ children }) => {
 
   // Loader shows ONLY until the profile API call completes on first load
   if (loading) {
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-300">
-        <div className="relative flex items-center justify-center">
-          <div className="h-14 w-14 rounded-full border-4 border-cyan-500/20 border-t-cyan-400 animate-spin" />
-          <div className="absolute h-6 w-6 rounded-full bg-cyan-400/20 blur-sm animate-pulse" />
-        </div>
-        <p className="mt-4 text-xs font-semibold tracking-widest text-slate-300 uppercase animate-pulse">
-          Verifying session...
-        </p>
-      </div>
-    );
+    return <Loader />;
   }
 
   // Not authenticated after check completes -> clean redirect

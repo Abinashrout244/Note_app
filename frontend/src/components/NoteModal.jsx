@@ -9,23 +9,29 @@ import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router";
 
+// Keep your existing imports. PlusIcon is still used; CrossIcon is replaced with a crisp inline SVG.
+
 export default function NoteModal({ close, editNote, dashTitle }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [tags, setTags] = useState([]);
   const [inputTags, setInputTags] = useState("");
   const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
+
   const { theme } = useContext(ThemeContext);
+  const isDark = theme === "Dark";
 
   const dispatch = useDispatch();
   const user = useSelector((state) => state.user);
   const navigate = useNavigate();
 
   const addClick = () => {
-    if (!inputTags.trim()) return;
-    //setTags((prev) => [...prev, inputTags.trim()]);
-    setTags([...tags, inputTags.trim()]);
-
+    const cleanTag = inputTags.trim().replace(/^#/, "");
+    if (!cleanTag) return;
+    if (!tags.includes(cleanTag)) {
+      setTags([...tags, cleanTag]);
+    }
     setInputTags("");
     if (!user) {
       navigate("/login");
@@ -34,153 +40,290 @@ export default function NoteModal({ close, editNote, dashTitle }) {
   };
 
   const removeClick = (itemIndex) => {
-    const remove = setTags((prev) =>
-      prev.filter((item, index) => index != itemIndex),
-    );
-    return remove;
+    setTags((prev) => prev.filter((_, index) => index !== itemIndex));
   };
 
-  //  Prefill when editing
+  // Prefill when editing
   useEffect(() => {
     if (editNote) {
-      setTitle(editNote.title);
-      setContent(editNote.content);
-      setTags(editNote.tags);
+      setTitle(editNote.title || "");
+      setContent(editNote.content || "");
+      setTags(editNote.tags || []);
     } else {
       setTitle("");
       setContent("");
-      setTags(tags);
+      setTags([]);
     }
+    setErr("");
   }, [editNote]);
 
-  //  Save Logic (Add or Update)
-  const handleSave = async () => {
-    try {
-      if (!title || !content) {
-        return alert("Fields cannot be empty");
+  // Keyboard shortcuts: Esc to close, Cmd/Ctrl + Enter to save
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        handleSave();
       }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-      //  UPDATE NOTE
+  // Save Logic (Add or Update)
+  const handleSave = async () => {
+    if (saving) return;
+    try {
+      if (!title.trim() || !content.trim()) {
+        return setErr({ message: "Add a title and some content to save." });
+      }
+      setSaving(true);
+      setErr("");
+
       if (editNote) {
-        const res = await axios.put(
+        await axios.put(
           `${BASE_URL}/api/note/edit-note/${editNote._id}`,
           { title, content, tags },
           { withCredentials: true },
         );
-        toast.success("Note Updated Successfully ");
-      }
-      //  ADD NOTE
-      else {
-        const res = await axios.post(
+        toast.success("Note Updated Successfully");
+      } else {
+        await axios.post(
           `${BASE_URL}/api/note/add-note`,
           { title, content, tags },
           { withCredentials: true },
         );
-        toast.success("Note Added Successfully ");
+        toast.success("Note Added Successfully");
       }
 
-      //  Refresh Notes After Add/Update
       const updatedNotes = await axios.get(`${BASE_URL}/api/note/all-note`, {
         withCredentials: true,
       });
 
       dispatch(setNotes(updatedNotes.data.data));
-
-      close(); // close modal
+      close();
     } catch (err) {
-      // console.log(err.response?.data || err.message);
-      setErr(err?.response?.data);
+      setErr(err?.response?.data || { message: "Something went wrong." });
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center px-4 z-50">
+    <div
+      onClick={close}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm"
+    >
       <AnimatePresence>
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          onClick={(e) => e.stopPropagation()}
+          initial={{ opacity: 0, scale: 0.97, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          className={`relative w-full max-w-md  rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6 ${theme == "Light" ? "bg-linear-to-br from-slate-100 via-blue-50 to-indigo-100" : "bg-slate-800"}`}
+          exit={{ opacity: 0, scale: 0.97, y: 12 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className={`relative w-full max-w-xl rounded-2xl border transition-colors ${
+            isDark
+              ? "border-white/10 bg-[#0d111a] text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75)]"
+              : "border-zinc-200/90 bg-white text-zinc-900 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.14)]"
+          }`}
         >
-          <button
-            onClick={close}
-            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/60 hover:bg-red-500 hover:text-white transition-all duration-300 text-sm font-bold shadow"
-          >
-            <CrossIcon />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between px-6 pt-5 pb-3">
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide ${
+                  isDark
+                    ? "bg-white/[0.06] text-zinc-400"
+                    : "bg-zinc-100 text-zinc-500"
+                }`}
+              >
+                {dashTitle || (editNote ? "Editing Note" : "New Note")}
+              </span>
+            </div>
 
-          <h2 className="text-2xl font-bold text-gray-800">{dashTitle}</h2>
-
-          {/* Title */}
-          <input
-            type="text"
-            placeholder="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full p-3 rounded-xl bg-white/70 backdrop-blur border border-white/40 focus:ring-4 focus:ring-indigo-300 outline-none transition-all duration-300 shadow-sm"
-          />
-
-          <textarea
-            placeholder="Write your note..."
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows="4"
-            className="w-full p-3 rounded-xl bg-white/70 backdrop-blur border border-white/40 focus:ring-4 focus:ring-indigo-300 outline-none resize-none transition-all duration-300 shadow-sm"
-          />
-
-          {err && (
-            <p className="text-red-600 font-semibold">ERROR:{err?.message}</p>
-          )}
-
-          <div className="flex gap-3 items-center">
-            <input
-              type="text"
-              placeholder="Add tag"
-              value={inputTags}
-              onChange={(e) => setInputTags(e.target.value)}
-              className="flex-1 p-3 rounded-xl bg-white/70 backdrop-blur border border-white/40 focus:ring-4 focus:ring-indigo-300 outline-none transition"
-            />
-
+            {/* Premium SVG Close Button */}
             <button
-              className="w-10 h-10 flex items-center justify-center rounded-xl bg-linear-to-r from-indigo-600 to-blue-600 text-white text-lg font-bold shadow-lg hover:scale-110 transition-all duration-300"
-              onClick={addClick}
+              type="button"
+              onClick={close}
+              aria-label="Close modal"
+              className={`group flex h-8 w-8 items-center justify-center rounded-full border transition-all duration-200 active:scale-90 ${
+                isDark
+                  ? "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                  : "border-zinc-200/80 bg-zinc-50/80 text-zinc-500 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900"
+              }`}
             >
-              <PlusIcon />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
             </button>
           </div>
 
-          <ul className="flex flex-wrap gap-2">
-            {tags.map((item, index) => (
-              <li
-                key={index}
-                className="flex items-center gap-2 bg-white/70 backdrop-blur text-indigo-700 px-3 py-1.5 rounded-full shadow-sm hover:shadow-md transition-all"
-              >
-                <p className="text-sm font-medium">{item}</p>
-                <button
-                  className="w-5 h-5 flex items-center justify-center rounded-full bg-indigo-300 hover:bg-red-500 hover:text-white transition text-xs font-bold"
-                  onClick={() => removeClick(index)}
+          {/* Writing Area */}
+          <div className="px-6 pt-1 pb-5">
+            <input
+              type="text"
+              autoFocus
+              aria-label="Title"
+              placeholder="Note title..."
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={`w-full bg-transparent text-xl font-semibold tracking-tight outline-none sm:text-2xl ${
+                isDark
+                  ? "text-white placeholder:text-zinc-600"
+                  : "text-zinc-900 placeholder:text-zinc-300"
+              }`}
+            />
+
+            <div
+              className={`my-3 h-px w-full ${
+                isDark ? "bg-white/[0.06]" : "bg-zinc-100"
+              }`}
+            />
+
+            <textarea
+              aria-label="Note content"
+              placeholder="Write your note here..."
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows="6"
+              className={`w-full resize-none bg-transparent text-[15px] leading-relaxed outline-none ${
+                isDark
+                  ? "text-zinc-300 placeholder:text-zinc-600"
+                  : "text-zinc-600 placeholder:text-zinc-400"
+              }`}
+            />
+
+            {err?.message && (
+              <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">
+                {err.message}
+              </p>
+            )}
+          </div>
+
+          {/* Tags Bar */}
+          <div
+            className={`border-t px-6 py-3 ${
+              isDark
+                ? "border-white/[0.06] bg-white/[0.02]"
+                : "border-zinc-100 bg-zinc-50/70"
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags.map((item, index) => (
+                <span
+                  key={index}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${
+                    isDark
+                      ? "bg-indigo-500/15 text-indigo-300"
+                      : "bg-indigo-50 text-indigo-600"
+                  }`}
                 >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
+                  #{item}
+                  <button
+                    type="button"
+                    onClick={() => removeClick(index)}
+                    aria-label={`Remove tag ${item}`}
+                    className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm opacity-70 transition hover:bg-indigo-500/20 hover:opacity-100"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      className="h-2.5 w-2.5"
+                    >
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </span>
+              ))}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              onClick={close}
-              className="px-4 py-2 rounded-xl bg-white/60 hover:bg-white transition shadow"
-            >
-              Cancel
-            </button>
+              <div className="flex min-w-[150px] flex-1 items-center gap-1.5">
+                <input
+                  type="text"
+                  aria-label="Add tag"
+                  placeholder={
+                    tags.length
+                      ? "Add another tag..."
+                      : "Add tags (press Enter)..."
+                  }
+                  value={inputTags}
+                  onChange={(e) => setInputTags(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      addClick();
+                    }
+                  }}
+                  className={`w-full bg-transparent text-xs outline-none ${
+                    isDark
+                      ? "text-zinc-300 placeholder:text-zinc-600"
+                      : "text-zinc-700 placeholder:text-zinc-400"
+                  }`}
+                />
+                {inputTags.trim() && (
+                  <button
+                    type="button"
+                    onClick={addClick}
+                    aria-label="Add tag"
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition active:scale-90 ${
+                      isDark
+                        ? "bg-white/10 text-zinc-200 hover:bg-white/20"
+                        : "bg-zinc-200/80 text-zinc-700 hover:bg-indigo-600 hover:text-white"
+                    }`}
+                  >
+                    <PlusIcon />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
-            <button
-              onClick={handleSave}
-              className="px-5 py-2 rounded-xl bg-linear-to-r from-indigo-600 to-blue-600 text-white font-semibold shadow-lg hover:scale-[1.05] transition-all duration-300"
+          {/* Footer */}
+          <div
+            className={`flex items-center justify-between rounded-b-2xl border-t px-6 py-3.5 ${
+              isDark ? "border-white/[0.06]" : "border-zinc-100"
+            }`}
+          >
+            <span
+              className={`hidden text-[11px] sm:inline ${
+                isDark ? "text-zinc-600" : "text-zinc-400"
+              }`}
             >
-              {editNote ? "Update" : "Add"}
-            </button>
+              Ctrl + Enter to save
+            </span>
+
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={close}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
+                  isDark
+                    ? "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                }`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/25 transition hover:bg-indigo-500 active:scale-95 disabled:opacity-50"
+              >
+                {saving ? "Saving..." : editNote ? "Update Note" : "Save Note"}
+              </button>
+            </div>
           </div>
         </motion.div>
       </AnimatePresence>

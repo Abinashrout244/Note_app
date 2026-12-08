@@ -4,6 +4,7 @@ const { validateSignupData } = require("../utils/validateData");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const nodemailer = require("nodemailer");
+const validator = require("validator");
 
 const registerUser = async (req, res) => {
   try {
@@ -170,19 +171,80 @@ const profileEdit = async (req, res) => {
   }
 };
 
+// const sendResetOtp = async (req, res) => {
+//   try {
+//     console.log("🔥 sendResetOtp called");
+
+//     const { emailId } = req.body;
+
+//     const user = await User.findOne({ emailId });
+//     //console.log("User found:", user);
+
+//     if (!user) {
+//       return res.json({
+//         message: "If email exists, OTP sent successfully",
+//       });
+//     }
+
+//     if (user.provider === "google") {
+//       return res.status(400).json({
+//         message: "This account uses Google login. Password reset not allowed",
+//       });
+//     }
+
+//     const otp = Math.floor(100000 + Math.random() * 900000).toString();
+//     console.log("Generated OTP:", otp);
+
+//     const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
+
+//     user.resetPasswordOtp = hashedOtp;
+//     user.resetPasswordOtpExpire = Date.now() + 5 * 60 * 1000;
+
+//     await user.save();
+
+//     const transporter = nodemailer.createTransport({
+//       host: "smtp.gmail.com",
+//       port: 465,
+//       secure: true,
+//       auth: {
+//         user: process.env.EMAIL,
+//         pass: process.env.EMAIL_PASS,
+//       },
+//     });
+
+//     const info = await transporter.sendMail({
+//       from: `"My App" <${process.env.EMAIL}>`,
+//       to: user.emailId,
+//       subject: "Password Reset OTP",
+//       text: `Your OTP is ${otp}. It expires in 5 minutes.`,
+//     });
+
+//     console.log("✅ Mail sent:", info.response);
+
+//     res.json({ message: "OTP sent successfully" });
+//   } catch (error) {
+//     console.log("❌ EMAIL ERROR:", error);
+//     res.status(500).json({ message: error.message });
+//   }
+// };
+
 const sendResetOtp = async (req, res) => {
   try {
-    console.log("🔥 sendResetOtp called");
+    const emailId = typeof req.body?.emailId === "string"
+      ? req.body.emailId.trim().toLowerCase()
+      : "";
+    if (!emailId) {
+      return res.status(400).json({ message: "Email is required" });
+    }
 
-    const { emailId } = req.body;
+    if (!process.env.EMAIL || !process.env.EMAIL_PASS) {
+      console.error("❌ Missing EMAIL or EMAIL_PASS in environment variables");
+      return res.status(500).json({ message: "Email service not configured" });
+    }
 
     const user = await User.findOne({ emailId });
-    //console.log("User found:", user);
-
     if (!user) {
-      return res.json({
-        message: "If email exists, OTP sent successfully",
-      });
+      return res.json({ message: "If email exists, OTP sent successfully" });
     }
 
     if (user.provider === "google") {
@@ -191,15 +253,18 @@ const sendResetOtp = async (req, res) => {
       });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log("Generated OTP:", otp);
-
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
 
-    user.resetPasswordOtp = hashedOtp;
-    user.resetPasswordOtpExpire = Date.now() + 5 * 60 * 1000;
-
-    await user.save();
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          resetPasswordOtp: hashedOtp,
+          resetPasswordOtpExpire: Date.now() + 5 * 60 * 1000,
+        },
+      },
+    );
 
     const transporter = nodemailer.createTransport({
       host: "smtp.gmail.com",
@@ -209,32 +274,44 @@ const sendResetOtp = async (req, res) => {
         user: process.env.EMAIL,
         pass: process.env.EMAIL_PASS,
       },
+      connectionTimeout: 10000,
     });
 
-    const info = await transporter.sendMail({
-      from: `"My App" <${process.env.EMAIL}>`,
+    await transporter.sendMail({
+      from: `"NoteFlow" <${process.env.EMAIL}>`,
       to: user.emailId,
       subject: "Password Reset OTP",
       text: `Your OTP is ${otp}. It expires in 5 minutes.`,
     });
 
-    console.log("✅ Mail sent:", info.response);
-
-    res.json({ message: "OTP sent successfully" });
+    return res.json({ message: "OTP sent successfully" });
   } catch (error) {
-    console.log("❌ EMAIL ERROR:", error);
-    res.status(500).json({ message: error.message });
+    console.error("❌ EMAIL ERROR:", error.code, error.message);
+    return res
+      .status(500)
+      .json({ message: error.message || "Failed to send OTP" });
   }
 };
 
 const verifyOtpAndReset = async (req, res) => {
   try {
-    const { emailId, otp, newPassword } = req.body;
+    const emailId = typeof req.body?.emailId === "string"
+      ? req.body.emailId.trim().toLowerCase()
+      : "";
+    const otp = typeof req.body?.otp === "string" ? req.body.otp.trim() : "";
+    const newPassword = req.body?.newPassword;
+
+    if (!emailId || !/^\d{6}$/.test(otp) || typeof newPassword !== "string") {
+      return res.status(400).json({ message: "Email, 6-digit OTP, and new password are required" });
+    }
+    if (!validator.isStrongPassword(newPassword)) {
+      return res.status(400).json({ message: "Password must be at least 8 characters and include uppercase, lowercase, number, and symbol" });
+    }
 
     const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
 
     const user = await User.findOne({
-      emailId: emailId, // ✅ fixed
+      emailId,
       resetPasswordOtp: hashedOtp,
       resetPasswordOtpExpire: { $gt: Date.now() },
     });
@@ -252,11 +329,16 @@ const verifyOtpAndReset = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    user.password = hashedPassword;
-    user.resetPasswordOtp = undefined;
-    user.resetPasswordOtpExpire = undefined;
-
-    await user.save();
+    const result = await User.updateOne(
+      { _id: user._id, resetPasswordOtp: hashedOtp, resetPasswordOtpExpire: { $gt: Date.now() } },
+      {
+        $set: { password: hashedPassword },
+        $unset: { resetPasswordOtp: "", resetPasswordOtpExpire: "" },
+      },
+    );
+    if (result.modifiedCount !== 1) {
+      return res.status(400).json({ message: "Invalid or expired OTP" });
+    }
 
     res.json({ message: "Password reset successful" });
   } catch (error) {

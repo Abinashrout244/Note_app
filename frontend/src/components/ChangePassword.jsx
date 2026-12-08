@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router";
 import toast from "react-hot-toast";
 import { ChevronLeft } from "lucide-react";
+import { ThemeContext } from "../utils/ThemeContext";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const ChangePassword = () => {
@@ -52,69 +53,256 @@ const ChangePassword = () => {
     }
   };
 
+  const { theme } = useContext(ThemeContext);
+
+  const isDark = theme === "Dark";
+  const [showPass, setShowPass] = useState({
+    current: false,
+    next: false,
+    confirm: false,
+  });
+
   return (
-    <div className="relative min-h-screen bg-linear-to-br from-indigo-50 via-purple-50 to-pink-100 flex justify-center items-center px-4 py-8">
-      {/* Back Button */}
+    // Add `useContext` + `ThemeContext`, and local `showPass` state in your component:
+    // const { theme } = useContext(ThemeContext);
+    // const isDark = theme === "Dark";
+    // const [showPass, setShowPass] = useState({ current: false, next: false, confirm: false });
+
+    <div
+      className={`relative flex min-h-screen flex-col justify-center px-4 py-12 transition-colors duration-200 ${
+        isDark ? "bg-[#0b0f17] text-zinc-100" : "bg-white text-zinc-900"
+      }`}
+    >
+      {/* Minimal Top-Left Back Pill */}
       <button
-        onClick={() => (window.location.href = "/")} // Navigate to home page
-        className="absolute top-6 left-6 flex items-center gap-2 text-indigo-600 hover:text-indigo-800 font-semibold transition-colors duration-300"
+        type="button"
+        onClick={() => (window.location.href = "/")}
+        className={`group absolute top-6 left-6 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+          isDark
+            ? "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/10 hover:text-white"
+            : "border-zinc-200/80 bg-zinc-50/80 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900"
+        }`}
       >
-        <ChevronLeft />
-        Back
+        <ChevronLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
+        <span>Back</span>
       </button>
 
-      {/* Form */}
-      <form
-        className="w-full max-w-md bg-white/80 backdrop-blur-xl border border-white/40 p-8 sm:p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] space-y-6 transition-all duration-500"
-        onSubmit={handleSubmit}
-      >
-        <h2 className="text-3xl font-bold text-center text-gray-800 tracking-tight">
-          Change Password
-        </h2>
+      {/* Centered Form Container */}
+      <div className="mx-auto w-full max-w-md">
+        {/* Header */}
+        <div className="mb-8 text-center">
+          <div
+            className={`mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border ${
+              isDark
+                ? "border-white/10 bg-white/[0.03] text-indigo-400"
+                : "border-zinc-200/80 bg-zinc-50 text-indigo-600"
+            }`}
+          >
+            {/* Crisp Lock SVG */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+            >
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
 
-        <input
-          type="text"
-          name="currentPassword"
-          placeholder="Current Password"
-          value={formData.currentPassword}
-          onChange={handleChange}
-          required
-          className="w-full p-3 sm:p-4 rounded-xl border border-gray-200 bg-white/70 focus:ring-4 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all duration-300 shadow-sm"
-        />
-
-        <input
-          type="password"
-          name="newPassword"
-          placeholder="New Password"
-          value={formData.newPassword}
-          onChange={handleChange}
-          required
-          className="w-full p-3 sm:p-4 rounded-xl border border-gray-200 bg-white/70 focus:ring-4 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all duration-300 shadow-sm"
-        />
-
-        <input
-          type="password"
-          name="confirmPassword"
-          placeholder="Confirm New Password"
-          value={formData.confirmPassword}
-          onChange={handleChange}
-          required
-          className="w-full p-3 sm:p-4 rounded-xl border border-gray-200 bg-white/70 focus:ring-4 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all duration-300 shadow-sm"
-        />
-
-        <button
-          type="submit"
-          className="w-full py-3 sm:py-4 bg-linear-to-r from-green-400 via-green-500 to-green-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-2xl hover:scale-[1.02] transition-all duration-300"
-        >
-          Update Password
-        </button>
-
-        {message && (
-          <p className="mt-3 text-sm text-center text-red-600 font-medium">
-            {message}
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Change Password
+          </h1>
+          <p
+            className={`mt-1.5 text-sm ${
+              isDark ? "text-zinc-400" : "text-zinc-500"
+            }`}
+          >
+            Choose a strong password to keep your account secure.
           </p>
-        )}
-      </form>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Current Password */}
+          <div>
+            <label
+              htmlFor="currentPassword"
+              className={`mb-1.5 block text-xs font-medium ${
+                isDark ? "text-zinc-400" : "text-zinc-500"
+              }`}
+            >
+              Current Password
+            </label>
+            <div className="relative">
+              <input
+                id="currentPassword"
+                type={showPass.current ? "text" : "password"}
+                name="currentPassword"
+                placeholder="Enter current password"
+                value={formData.currentPassword}
+                onChange={handleChange}
+                required
+                className={`w-full rounded-xl border px-3.5 py-2.5 pr-10 text-sm outline-none transition focus:ring-4 focus:ring-indigo-500/10 ${
+                  isDark
+                    ? "border-white/10 bg-white/[0.03] text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-400/60"
+                    : "border-zinc-200/90 bg-zinc-50/70 text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-400 focus:bg-white"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShowPass((prev) => ({ ...prev, current: !prev.current }))
+                }
+                aria-label={
+                  showPass.current ? "Hide password" : "Show password"
+                }
+                className={`absolute inset-y-0 right-0 flex items-center px-3 text-xs transition ${
+                  isDark
+                    ? "text-zinc-500 hover:text-zinc-300"
+                    : "text-zinc-400 hover:text-zinc-700"
+                }`}
+              >
+                {showPass.current ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`h-px w-full ${
+              isDark ? "bg-white/[0.07]" : "bg-zinc-200/80"
+            }`}
+          />
+
+          {/* New Password */}
+          <div>
+            <label
+              htmlFor="newPassword"
+              className={`mb-1.5 block text-xs font-medium ${
+                isDark ? "text-zinc-400" : "text-zinc-500"
+              }`}
+            >
+              New Password
+            </label>
+            <div className="relative">
+              <input
+                id="newPassword"
+                type={showPass.next ? "text" : "password"}
+                name="newPassword"
+                placeholder="Enter new password"
+                value={formData.newPassword}
+                onChange={handleChange}
+                required
+                className={`w-full rounded-xl border px-3.5 py-2.5 pr-10 text-sm outline-none transition focus:ring-4 focus:ring-indigo-500/10 ${
+                  isDark
+                    ? "border-white/10 bg-white/[0.03] text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-400/60"
+                    : "border-zinc-200/90 bg-zinc-50/70 text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-400 focus:bg-white"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShowPass((prev) => ({ ...prev, next: !prev.next }))
+                }
+                aria-label={showPass.next ? "Hide password" : "Show password"}
+                className={`absolute inset-y-0 right-0 flex items-center px-3 text-xs transition ${
+                  isDark
+                    ? "text-zinc-500 hover:text-zinc-300"
+                    : "text-zinc-400 hover:text-zinc-700"
+                }`}
+              >
+                {showPass.next ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          {/* Confirm New Password */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="confirmPassword"
+                className={`text-xs font-medium ${
+                  isDark ? "text-zinc-400" : "text-zinc-500"
+                }`}
+              >
+                Confirm New Password
+              </label>
+              {formData.confirmPassword && (
+                <span
+                  className={`text-[11px] font-medium ${
+                    formData.newPassword === formData.confirmPassword
+                      ? "text-emerald-500"
+                      : "text-red-500"
+                  }`}
+                >
+                  {formData.newPassword === formData.confirmPassword
+                    ? "Passwords match"
+                    : "Passwords do not match"}
+                </span>
+              )}
+            </div>
+            <div className="relative">
+              <input
+                id="confirmPassword"
+                type={showPass.confirm ? "text" : "password"}
+                name="confirmPassword"
+                placeholder="Re-enter new password"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                required
+                className={`w-full rounded-xl border px-3.5 py-2.5 pr-10 text-sm outline-none transition focus:ring-4 focus:ring-indigo-500/10 ${
+                  isDark
+                    ? "border-white/10 bg-white/[0.03] text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-400/60"
+                    : "border-zinc-200/90 bg-zinc-50/70 text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-400 focus:bg-white"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShowPass((prev) => ({ ...prev, confirm: !prev.confirm }))
+                }
+                aria-label={
+                  showPass.confirm ? "Hide password" : "Show password"
+                }
+                className={`absolute inset-y-0 right-0 flex items-center px-3 text-xs transition ${
+                  isDark
+                    ? "text-zinc-500 hover:text-zinc-300"
+                    : "text-zinc-400 hover:text-zinc-700"
+                }`}
+              >
+                {showPass.confirm ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          {/* Error / Status Message */}
+          {message && (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-center text-xs font-medium text-red-500">
+              {message}
+            </div>
+          )}
+
+          {/* Submit CTA */}
+          <button
+            type="submit"
+            disabled={
+              !formData.currentPassword ||
+              !formData.newPassword ||
+              formData.newPassword !== formData.confirmPassword
+            }
+            className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 ${
+              isDark
+                ? "bg-white text-zinc-950 shadow-sm hover:bg-zinc-200"
+                : "bg-zinc-900 text-white shadow-sm hover:bg-indigo-600"
+            }`}
+          >
+            Update Password
+          </button>
+        </form>
+      </div>
     </div>
   );
 };
