@@ -52,7 +52,7 @@ const deleteNote = async (req, res) => {
     }
     const data = await noteModel.findByIdAndDelete({
       _id: noteId,
-      userId: logedinUser,
+      userId: logedinUser._id,
     });
     res.json({ message: "Delete sucessfully", data });
   } catch (err) {
@@ -63,7 +63,7 @@ const getAllNotes = async (req, res) => {
   try {
     const logedinUser = req.getUser;
 
-    const data = await noteModel.find({ userId: logedinUser });
+    const data = await noteModel.find({ userId: logedinUser._id });
 
     res.status(200).json({ success: true, data });
   } catch (err) {
