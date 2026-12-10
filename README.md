@@ -1,11 +1,5 @@
 # Note App
 
-![Home Page](./screenshots/Home.png)
-![Modal Page](./screenshots/Modal.png)
-![Login Page](./screenshots/Login.png)
-![Community Page](./screenshots/community.png)
-![Chat_Bot](./screenshots/chatbot.png)
-
 A full-stack note-taking application that allows users to create, manage, and organize their personal notes securely. Built with modern web technologies, this app provides a seamless experience for note management with user authentication, tagging, search functionality, and theme customization.
 
 ## Features
