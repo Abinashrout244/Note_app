@@ -15,6 +15,7 @@ import Community from "./components/Community";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import ChangePassword from "./components/ChangePassword";
+import Todo from "./components/Todo";
 
 function App() {
   return (
@@ -41,6 +42,7 @@ function App() {
               <Route path="profile" element={<ProfileEdit />} />
             </Route>
 
+            <Route path="/todos" element={<Todo />} />
             {/* Other Protected Pages */}
             <Route
               path="community"
@@ -50,6 +52,7 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="chat"
               element={
