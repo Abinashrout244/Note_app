@@ -2,7 +2,18 @@ import React, { useContext, useEffect, useState } from "react";
 import NoteCard from "./NoteCard";
 import NoteModal from "./NoteModal";
 import { Link } from "react-router-dom";
-import { Plus, FileText, Menu, X, Users, MessageCircle } from "lucide-react";
+import {
+  Plus,
+  FileText,
+  Menu,
+  X,
+  Users,
+  MessageCircle,
+  Sunrise,
+  Sun,
+  Sunset,
+  Moon,
+} from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 import axios from "axios";
@@ -68,6 +79,36 @@ function SideItem({ name, value, desc, Icon, tone, isDark }) {
   );
 }
 
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) {
+    return {
+      text: "Good morning",
+      Icon: Sunrise,
+      tint: "bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20",
+    };
+  }
+  if (hour < 17) {
+    return {
+      text: "Good afternoon",
+      Icon: Sun,
+      tint: "bg-orange-500/10 text-orange-500 ring-1 ring-orange-500/20",
+    };
+  }
+  if (hour < 21) {
+    return {
+      text: "Good evening",
+      Icon: Sunset,
+      tint: "bg-indigo-500/10 text-indigo-500 ring-1 ring-indigo-500/20",
+    };
+  }
+  return {
+    text: "Good night",
+    Icon: Moon,
+    tint: "bg-violet-500/10 text-violet-400 ring-1 ring-violet-500/20",
+  };
+};
+
 export default function Dashboard() {
   const [openModal, setOpenModal] = useState(false);
   const [editNote, setEditNote] = useState(null);
@@ -94,6 +135,14 @@ export default function Dashboard() {
   }, []);
 
   const notes = useSelector((state) => state.note.data);
+  const user = useSelector((state) => state.user);
+
+  const { text: greeting, Icon: GreetingIcon, tint } = getGreeting();
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 
   // Open for adding
   const openAddModal = () => {
@@ -162,9 +211,35 @@ export default function Dashboard() {
           </button>
         </div>
 
-        <h2 className="mb-5 px-1 text-lg font-semibold tracking-tight">
-          Dashboard
-        </h2>
+        {/* Time-aware Greeting */}
+        <div className="mb-5 flex items-center gap-3 px-1">
+          <span
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tint}`}
+          >
+            <GreetingIcon size={18} />
+          </span>
+          <div className="min-w-0">
+            <h2
+              className={`truncate text-base font-bold tracking-tight ${
+                isDark ? "text-zinc-100" : "text-zinc-900"
+              }`}
+            >
+              {greeting}
+              {user?.firstName && (
+                <span className="bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
+                  , {user.firstName}
+                </span>
+              )}
+            </h2>
+            <p
+              className={`truncate text-xs ${
+                isDark ? "text-zinc-400" : "text-zinc-500"
+              }`}
+            >
+              {today} · Workspace
+            </p>
+          </div>
+        </div>
 
         <div className="space-y-3">
           <SideItem
@@ -183,6 +258,7 @@ export default function Dashboard() {
               isDark={isDark}
             />
           </Link>
+
           <Link to="/chat" className="block">
             <SideItem
               name="Chatbot"
