@@ -11,10 +11,11 @@ import { useNavigate } from "react-router";
 
 // Keep your existing imports. PlusIcon is still used; CrossIcon is replaced with a crisp inline SVG.
 
-export default function NoteModal({ close, editNote, dashTitle }) {
+export default function NoteModal({ close, editNote, dashTitle, folders = [] }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [tags, setTags] = useState([]);
+  const [folderId, setFolderId] = useState("");
   const [inputTags, setInputTags] = useState("");
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
@@ -49,10 +50,12 @@ export default function NoteModal({ close, editNote, dashTitle }) {
       setTitle(editNote.title || "");
       setContent(editNote.content || "");
       setTags(editNote.tags || []);
+      setFolderId(editNote.folderId || "");
     } else {
       setTitle("");
       setContent("");
       setTags([]);
+      setFolderId("");
     }
     setErr("");
   }, [editNote]);
@@ -83,14 +86,14 @@ export default function NoteModal({ close, editNote, dashTitle }) {
       if (editNote) {
         await axios.put(
           `${BASE_URL}/api/note/edit-note/${editNote._id}`,
-          { title, content, tags },
+          { title, content, tags, folderId: folderId || null },
           { withCredentials: true },
         );
         toast.success("Note Updated Successfully");
       } else {
         await axios.post(
           `${BASE_URL}/api/note/add-note`,
-          { title, content, tags },
+          { title, content, tags, folderId: folderId || null },
           { withCredentials: true },
         );
         toast.success("Note Added Successfully");
@@ -201,6 +204,28 @@ export default function NoteModal({ close, editNote, dashTitle }) {
                   : "text-zinc-600 placeholder:text-zinc-400"
               }`}
             />
+
+            <label className="mt-4 block">
+              <span className={`mb-1.5 block text-xs font-medium ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
+                Save in folder
+              </span>
+              <select
+                value={folderId}
+                onChange={(event) => setFolderId(event.target.value)}
+                className={`w-full rounded-lg border px-3 py-2 text-sm outline-none ${
+                  isDark
+                    ? "border-white/10 bg-slate-950 text-zinc-200"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-700"
+                }`}
+              >
+                <option value="">Uncategorized</option>
+                {folders.map((folder) => (
+                  <option key={folder._id} value={folder._id}>
+                    {folder.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {err?.message && (
               <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">

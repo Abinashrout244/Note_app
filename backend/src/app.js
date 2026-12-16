@@ -14,6 +14,7 @@ app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:8080",
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
 );
 
@@ -21,12 +22,16 @@ app.use(
 const authRouter = require("./Routes/auth.route");
 const noteRouter = require("./Routes/note.route");
 const chatRouter = require("./Routes/chat.route");
+const taskRouter = require("./Routes/task.route");
 const { postRouter } = require("./Routes/post.route");
+const folderRouter = require("./Routes/folder.route");
 
 app.use("/api/auth", authRouter);
 app.use("/api/note", noteRouter);
+app.use("/api/task", taskRouter);
 app.use("/api/msg", chatRouter);
 app.use("/api/community", postRouter);
+app.use("/api/folder", folderRouter);
 
 // Health check
 app.get("/", (req, res) => {

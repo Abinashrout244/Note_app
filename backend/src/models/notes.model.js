@@ -6,6 +6,12 @@ const noteSchema = new Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "user",
+      required: true,
+    },
+    folderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "folder",
+      default: null,
     },
     title: {
       type: String,
