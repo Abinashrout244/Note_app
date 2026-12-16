@@ -320,17 +320,25 @@ export default function Dashboard() {
       try {
         const [noteResponse, folderResponse] = await Promise.all([
           axios.get(`${BASE_URL}/api/note/all-note`, { withCredentials: true }),
-          axios.get(`${BASE_URL}/api/folder/get-folders`, { withCredentials: true }),
+          axios.get(`${BASE_URL}/api/folder/get-folders`, {
+            withCredentials: true,
+          }),
         ]);
         if (cancelled) return;
         dispatch(setNotes(noteResponse.data?.data || []));
         dispatch(setFolders(folderResponse.data?.data || []));
       } catch (error) {
-        if (!cancelled) toast.error(error.response?.data?.message || "Unable to load notes and folders.");
+        if (!cancelled)
+          toast.error(
+            error.response?.data?.message ||
+              "Unable to load notes and folders.",
+          );
       }
     };
     loadData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [dispatch, user?._id]);
 
   // ==========================================
@@ -410,8 +418,12 @@ export default function Dashboard() {
   // FILTER AND SORT NOTES
   // ==========================================
 
+  // 1. State
+  const [isSortOpen, setIsSortOpen] = useState(false);
+
+  // 2. Sorting & Filtering Logic
   const displayedNotes = useMemo(() => {
-    const sourceList = filteredNotes || notes;
+    const sourceList = filteredNotes || notes || [];
 
     const folderFiltered = sourceList.filter((note) => {
       if (selectedFilter === "ALL") return true;
@@ -543,7 +555,9 @@ export default function Dashboard() {
 
         // Expand parent folder
         if (folderModal.parentFolderId) {
-          setExpandedIds((prev) => new Set(prev).add(folderModal.parentFolderId));
+          setExpandedIds((prev) =>
+            new Set(prev).add(folderModal.parentFolderId),
+          );
         }
 
         // Select newly created folder
@@ -595,7 +609,9 @@ export default function Dashboard() {
         withCredentials: true,
       });
       dispatch(removeFoldersByIds([...idsToDelete]));
-      dispatch(setNotes(notes.filter((note) => !idsToDelete.has(note.folderId))));
+      dispatch(
+        setNotes(notes.filter((note) => !idsToDelete.has(note.folderId))),
+      );
       if (idsToDelete.has(selectedFilter)) dispatch(setSelectedFolder("ALL"));
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to delete folder.");
@@ -999,20 +1015,103 @@ export default function Dashboard() {
 
           {/* SORT AND VIEW CONTROLS */}
           <div className="flex items-center gap-2">
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              aria-label="Sort notes"
-              className={`rounded-xl border px-2.5 py-2 text-xs font-medium outline-none transition sm:px-3 ${
-                isDark
-                  ? "border-white/10 bg-slate-900 text-zinc-200 focus:border-indigo-500"
-                  : "border-zinc-200 bg-white text-zinc-700 focus:border-indigo-500"
-              }`}
-            >
-              <option value="newest">Sort: Newest</option>
-              <option value="oldest">Sort: Oldest</option>
-              <option value="title">Sort: A–Z</option>
-            </select>
+            {/* 3. Sort Dropdown UI */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsSortOpen(!isSortOpen)}
+                aria-label="Sort notes"
+                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium outline-none transition sm:px-3 ${
+                  isDark
+                    ? "border-white/10 bg-slate-900 text-zinc-200 hover:border-white/20"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                }`}
+              >
+                <span>
+                  {sortOrder === "newest" && "Sort: Newest"}
+                  {sortOrder === "oldest" && "Sort: Oldest"}
+                  {sortOrder === "title" && "Sort: A–Z"}
+                </span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    isSortOpen ? "rotate-180" : ""
+                  }`}
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              {isSortOpen && (
+                <div
+                  className={`absolute right-0 z-30 mt-1.5 min-w-[130px] rounded-xl border p-1 shadow-lg ${
+                    isDark
+                      ? "border-white/10 bg-[#0d111a] text-zinc-200"
+                      : "border-zinc-200 bg-white text-zinc-700"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortOrder("newest");
+                      setIsSortOpen(false);
+                    }}
+                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                      sortOrder === "newest"
+                        ? isDark
+                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
+                          : "bg-indigo-50 font-semibold text-indigo-600"
+                        : isDark
+                          ? "hover:bg-white/[0.06]"
+                          : "hover:bg-zinc-100"
+                    }`}
+                  >
+                    Sort: Newest
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortOrder("oldest");
+                      setIsSortOpen(false);
+                    }}
+                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                      sortOrder === "oldest"
+                        ? isDark
+                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
+                          : "bg-indigo-50 font-semibold text-indigo-600"
+                        : isDark
+                          ? "hover:bg-white/[0.06]"
+                          : "hover:bg-zinc-100"
+                    }`}
+                  >
+                    Sort: Oldest
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortOrder("title");
+                      setIsSortOpen(false);
+                    }}
+                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                      sortOrder === "title"
+                        ? isDark
+                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
+                          : "bg-indigo-50 font-semibold text-indigo-600"
+                        : isDark
+                          ? "hover:bg-white/[0.06]"
+                          : "hover:bg-zinc-100"
+                    }`}
+                  >
+                    Sort: A–Z
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div
               className={`flex items-center rounded-xl border p-1 ${
