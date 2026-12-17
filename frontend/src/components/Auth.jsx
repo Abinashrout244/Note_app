@@ -16,12 +16,14 @@ export default function Auth() {
   const [emailId, setEmailId] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const handleGoogleSuccess = async (credentialResponse) => {
     try {
+      setLoading(true);
       const res = await axios.post(
         `${BASE_URL}/api/auth/google-login`,
         {
@@ -37,11 +39,15 @@ export default function Auth() {
     } catch (err) {
       console.log(err);
       toast.error("Google Login Failed");
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleLogin = async () => {
     try {
+      setLoading(true);
+      setErr("");
       // e.preventDefault();
       const res = await axios.post(
         `${BASE_URL}/api/auth/login`,
@@ -62,11 +68,15 @@ export default function Auth() {
     } catch (err) {
       console.log(err.response);
       setErr(err?.response?.data);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSignup = async () => {
     try {
+      setLoading(true);
+      setErr("");
       const res = await axios.post(
         BASE_URL + "/api/auth/signup",
         { firstName, lastName, emailId, password },
@@ -80,6 +90,8 @@ export default function Auth() {
     } catch (err) {
       console.log(err.response);
       setErr(err?.response?.data);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -146,6 +158,7 @@ export default function Auth() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (loading) return;
             isSignup ? handleSignup() : handleLogin();
           }}
           className="space-y-4"
@@ -256,13 +269,25 @@ export default function Auth() {
 
           <button
             type="submit"
-            className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.99] ${
+            disabled={loading}
+            className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70 ${
               isDark
                 ? "bg-white text-zinc-950 shadow-sm hover:bg-zinc-200"
                 : "bg-zinc-900 text-white shadow-sm hover:bg-indigo-600"
             }`}
           >
-            {isSignup ? "Create Account" : "Sign In"}
+            {loading ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <span>
+                  {isSignup ? "Creating account..." : "Signing in..."}
+                </span>
+              </>
+            ) : isSignup ? (
+              "Create Account"
+            ) : (
+              "Sign In"
+            )}
           </button>
         </form>
 
@@ -309,8 +334,9 @@ export default function Auth() {
           {isSignup ? "Already have an account?" : "Don't have an account?"}
           <button
             type="button"
+            disabled={loading}
             onClick={() => setIsSignup((prev) => !prev)}
-            className={`ml-1.5 font-semibold transition-colors ${
+            className={`ml-1.5 font-semibold transition-colors disabled:opacity-50 ${
               isDark
                 ? "text-zinc-100 hover:text-indigo-400"
                 : "text-zinc-900 hover:text-indigo-600"

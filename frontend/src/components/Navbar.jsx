@@ -10,6 +10,7 @@ import {
   StickyNote,
   ListChecks,
   ChevronDown,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import axios from "axios";
@@ -22,6 +23,7 @@ import toast from "react-hot-toast";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const dropdownRef = useRef();
   const searchInputRef = useRef();
   const dispatch = useDispatch();
@@ -51,7 +53,9 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = async () => {
+    if (loggingOut) return;
     try {
+      setLoggingOut(true);
       await axios.post(
         `${BASE_URL}/api/auth/logout`,
         {},
@@ -60,22 +64,30 @@ export default function Navbar() {
 
       localStorage.removeItem("user");
       dispatch(removeUser());
+      setOpen(false);
       toast.success("Logout Successfully ");
       navigate("/login");
     } catch (err) {
       console.log(err.response);
+      toast.error("Failed to log out. Please try again.");
+    } finally {
+      setLoggingOut(false);
     }
   };
 
   useEffect(() => {
     const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+      if (
+        !loggingOut &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target)
+      ) {
         setOpen(false);
       }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  }, [loggingOut]);
 
   const item = `flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
     isDark
@@ -319,9 +331,20 @@ export default function Navbar() {
 
             <button
               onClick={handleLogout}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-red-500 transition-colors hover:bg-red-500/10"
+              disabled={loggingOut}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-red-500 transition-colors hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              <LogOut size={16} /> Log out
+              {loggingOut ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>Logging out...</span>
+                </>
+              ) : (
+                <>
+                  <LogOut size={16} />
+                  <span>Log out</span>
+                </>
+              )}
             </button>
           </div>
         </div>
