@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+@keyframes createMenuIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.note-rich-content > * + * {
+  margin-top: 0.35rem;
+}
+.note-rich-content ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+}
+.note-rich-content ol {
+  list-style: decimal;
+  padding-left: 1.2rem;
+}
+.note-rich-content blockquote {
+  border-left: 2px solid #818cf8;
+  padding-left: 0.65rem;
+}
+.note-rich-content a {
+  color: #6366f1;
+  text-decoration: underline;
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

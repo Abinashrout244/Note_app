@@ -1,1171 +1,734 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
-import axios from "axios";
-import NoteCard from "./NoteCard";
-import FolderTreeNode from "./dashboard/FolderTreeNode";
-import NoteModal from "./NoteModal";
-import { Link } from "react-router-dom";
-
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
-  Plus,
-  FileText,
-  Menu,
-  X,
-  Users,
-  MessageCircle,
-  Sunrise,
-  Sun,
-  Sunset,
-  Moon,
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Bar,
+  Line,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import {
+  StickyNote,
+  ListChecks,
+  Bookmark,
+  Link2,
   Folder,
-  LayoutGrid,
-  Inbox,
-  Lightbulb,
-  List,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Sparkles,
+  Calendar,
+  Plus,
+  CheckCircle2,
+  Circle,
+  Flame,
+  Zap,
+  TrendingUp,
+  Star,
+  ArrowUpRight,
+  Copy,
+  Check,
+  ExternalLink,
+  Clock,
 } from "lucide-react";
-
-import { useDispatch, useSelector } from "react-redux";
-
-import { setNotes } from "../utils/NoteSlice";
-import {
-  addFolder,
-  updateFolder,
-  removeFoldersByIds,
-  setSelectedFolder,
-  setFolders,
-} from "../utils/FolderSlice";
-
+import toast from "react-hot-toast";
 import { ThemeContext } from "../utils/ThemeContext";
 
-import { buildFolderTree, getDescendantFolderIds } from "../utils/folderData";
-import toast from "react-hot-toast";
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-// ==========================================
-// FOLDER COLORS
-// ==========================================
-
-const FOLDER_COLORS = [
-  "#8B5CF6",
-  "#3B82F6",
-  "#10B981",
-  "#E5A000",
-  "#EC4899",
-  "#6366F1",
+/* ---------- Starter Dummy Data ---------- */
+const COMBO_DATA = [
+  { name: "Mon", bars: 12, area: 18, line: 28 },
+  { name: "Tue", bars: 22, area: 14, line: 34 },
+  { name: "Wed", bars: 16, area: 26, line: 20 },
+  { name: "Thu", bars: 28, area: 22, line: 36 },
+  { name: "Fri", bars: 24, area: 38, line: 30 },
+  { name: "Sat", bars: 44, area: 32, line: 48 },
+  { name: "Sun", bars: 52, area: 40, line: 44 },
 ];
 
-// ==========================================
-// GREETING
-// ==========================================
+const DONUT_DATA = [
+  { name: "Completed", value: 68 },
+  { name: "In Progress", value: 20 },
+  { name: "Pending", value: 12 },
+];
 
-const getGreeting = () => {
-  const hour = new Date().getHours();
+const WORKSPACE_GRID = [
+  { label: "Notes", value: "24", icon: StickyNote, color: "text-indigo-500" },
+  { label: "Tasks", value: "18", icon: ListChecks, color: "text-violet-500" },
+  { label: "Folders", value: "7", icon: Folder, color: "text-amber-500" },
+  { label: "Links", value: "12", icon: Link2, color: "text-sky-500" },
+  {
+    label: "Bookmarks",
+    value: "31",
+    icon: Bookmark,
+    color: "text-emerald-500",
+  },
+  { label: "Events", value: "5", icon: Calendar, color: "text-rose-500" },
+  { label: "Starred", value: "9", icon: Star, color: "text-amber-500" },
+  { label: "Streak", value: "6d", icon: Flame, color: "text-orange-500" },
+  { label: "AI Chats", value: "14", icon: Sparkles, color: "text-fuchsia-500" },
+];
 
-  if (hour < 12) {
-    return {
-      text: "Good morning",
-      Icon: Sunrise,
-      tint: "bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20",
-    };
-  }
+const STATUS_BARS = [
+  { label: "High", value: 82, count: "8", color: "bg-rose-500" },
+  { label: "Medium", value: 64, count: "6", color: "bg-emerald-500" },
+  { label: "Low", value: 45, count: "4", color: "bg-sky-500" },
+  { label: "Notes", value: 90, count: "24", color: "bg-indigo-500" },
+  { label: "Links", value: 52, count: "12", color: "bg-violet-500" },
+];
 
-  if (hour < 17) {
-    return {
-      text: "Good afternoon",
-      Icon: Sun,
-      tint: "bg-orange-500/10 text-orange-500 ring-1 ring-orange-500/20",
-    };
-  }
+const RECENT_NOTES = [
+  {
+    id: "n1",
+    title: "JDBC DriverManager Notes",
+    folder: "Java",
+    time: "2h ago",
+    tag: "#Java",
+  },
+  {
+    id: "n2",
+    title: "System Design Checklist",
+    folder: "Backend",
+    time: "5h ago",
+    tag: "#Arch",
+  },
+  {
+    id: "n3",
+    title: "React Recharts Setup",
+    folder: "Frontend",
+    time: "Yesterday",
+    tag: "#UI",
+  },
+  {
+    id: "n4",
+    title: "MongoDB Indexing Tips",
+    folder: "Database",
+    time: "2d ago",
+    tag: "#DB",
+  },
+];
 
-  if (hour < 21) {
-    return {
-      text: "Good evening",
-      Icon: Sunset,
-      tint: "bg-indigo-500/10 text-indigo-500 ring-1 ring-indigo-500/20",
-    };
-  }
+const INITIAL_TASKS = [
+  {
+    id: "t1",
+    title: "Finish NoteFlow dashboard UI",
+    due: "Today",
+    priority: "High",
+    done: false,
+  },
+  {
+    id: "t2",
+    title: "Connect URL shortener API",
+    due: "Today",
+    priority: "Medium",
+    done: false,
+  },
+  {
+    id: "t3",
+    title: "Review PR for Auth spinner",
+    due: "Tomorrow",
+    priority: "Low",
+    done: true,
+  },
+  {
+    id: "t4",
+    title: "Practice SQL joins on LeetCode",
+    due: "Fri",
+    priority: "Medium",
+    done: false,
+  },
+  {
+    id: "t5",
+    title: "Deploy frontend preview",
+    due: "Sat",
+    priority: "High",
+    done: false,
+  },
+];
 
-  return {
-    text: "Good night",
-    Icon: Moon,
-    tint: "bg-violet-500/10 text-violet-400 ring-1 ring-violet-500/20",
-  };
-};
+const RECENT_URLS = [
+  {
+    id: "u1",
+    short: "nf.ly/jdbc-docs",
+    original: "docs.oracle.com/javase/8/docs/api/java/sql/DriverManager.html",
+    clicks: 42,
+  },
+  {
+    id: "u2",
+    short: "nf.ly/recharts",
+    original: "recharts.org/en-US/api/ComposedChart",
+    clicks: 28,
+  },
+  {
+    id: "u3",
+    short: "nf.ly/portfolio",
+    original: "abinash-portfolio.pages.dev",
+    clicks: 64,
+  },
+];
 
-// ==========================================
-// DASHBOARD COMPONENT
-// ==========================================
+/* ---------- Custom Tooltip ---------- */
+function CustomTooltip({ active, payload, label, isDark }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div
+      className={`rounded-xl border px-3 py-2 text-xs shadow-xl backdrop-blur-md ${
+        isDark
+          ? "border-white/10 bg-[#121521]/95 text-zinc-100"
+          : "border-white bg-white/95 text-zinc-800 shadow-indigo-500/15"
+      }`}
+    >
+      <p className="mb-1 font-semibold">{label}</p>
+      {payload.map((entry) => (
+        <div
+          key={entry.dataKey}
+          className="flex items-center justify-between gap-4"
+        >
+          <span className="flex items-center gap-1.5 text-zinc-500">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: entry.color }}
+            />
+            {entry.name}
+          </span>
+          <span className="font-mono font-semibold tabular-nums">
+            {entry.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Dashboard() {
-  // ==========================================
-  // LOCAL UI STATES
-  // ==========================================
-
-  const [openModal, setOpenModal] = useState(false);
-  const [editNote, setEditNote] = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [folderPanelOpen, setFolderPanelOpen] = useState(true);
-  const [dashTitle, setDashTitle] = useState("Add Notes");
-
-  // ==========================================
-  // REDUX STATES
-  // ==========================================
-
-  const dispatch = useDispatch();
-
-  const folders = useSelector((state) => state.folder.data) || [];
-
-  const selectedFilter = useSelector((state) => state.folder.selectedFolder);
-
-  const notes = useSelector((state) => state.note.data) || [];
-
-  const user = useSelector((state) => state.user);
-
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const loadData = async () => {
-      try {
-        const [noteResponse, folderResponse] = await Promise.all([
-          axios.get(`${BASE_URL}/api/note/all-note`, { withCredentials: true }),
-          axios.get(`${BASE_URL}/api/folder/get-folders`, {
-            withCredentials: true,
-          }),
-        ]);
-        if (cancelled) return;
-        dispatch(setNotes(noteResponse.data?.data || []));
-        dispatch(setFolders(folderResponse.data?.data || []));
-      } catch (error) {
-        if (!cancelled)
-          toast.error(
-            error.response?.data?.message ||
-              "Unable to load notes and folders.",
-          );
-      }
-    };
-    loadData();
-    return () => {
-      cancelled = true;
-    };
-  }, [dispatch, user?._id]);
-
-  // ==========================================
-  // LOCAL VIEW STATES
-  // ==========================================
-
-  const [expandedIds, setExpandedIds] = useState(
-    () => new Set(["folder1", "folder2"]),
-  );
-
-  const [viewMode, setViewMode] = useState("grid");
-  const [sortOrder, setSortOrder] = useState("newest");
-
-  // ==========================================
-  // FOLDER CREATE / EDIT MODAL STATE
-  // ==========================================
-
-  const [folderModal, setFolderModal] = useState({
-    open: false,
-    mode: "create",
-    parentFolderId: null,
-    targetFolder: null,
-    name: "",
-    color: "#8B5CF6",
-    error: "",
-  });
-
-  // ==========================================
-  // THEME CONTEXT
-  // ==========================================
-
-  const { filteredNotes, theme } = useContext(ThemeContext);
-
+  const navigate = useNavigate();
+  const user = useSelector((s) => s.user);
+  const { theme } = useContext(ThemeContext);
   const isDark = theme === "Dark";
 
-  // ==========================================
-  // GREETING
-  // ==========================================
+  const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const [copiedId, setCopiedId] = useState(null);
 
-  const { text: greeting, Icon: GreetingIcon, tint } = getGreeting();
-
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-
-  // ==========================================
-  // BUILD FOLDER TREE
-  // ==========================================
-
-  const folderTree = useMemo(() => buildFolderTree(folders), [folders]);
-
-  // ==========================================
-  // NOTE COUNTS BY FOLDER
-  // ==========================================
-
-  const { noteCountsByFolder, uncategorizedCount } = useMemo(() => {
-    const counts = {};
-    let uncategorized = 0;
-
-    notes.forEach((n) => {
-      if (!n.folderId) {
-        uncategorized += 1;
-      } else {
-        counts[n.folderId] = (counts[n.folderId] || 0) + 1;
-      }
-    });
-
-    return {
-      noteCountsByFolder: counts,
-      uncategorizedCount: uncategorized,
-    };
-  }, [notes]);
-
-  // ==========================================
-  // FILTER AND SORT NOTES
-  // ==========================================
-
-  // 1. State
-  const [isSortOpen, setIsSortOpen] = useState(false);
-
-  // 2. Sorting & Filtering Logic
-  const displayedNotes = useMemo(() => {
-    const sourceList = filteredNotes || notes || [];
-
-    const folderFiltered = sourceList.filter((note) => {
-      if (selectedFilter === "ALL") return true;
-
-      if (selectedFilter === "UNCATEGORIZED") {
-        return !note.folderId;
-      }
-
-      return note.folderId === selectedFilter;
-    });
-
-    return [...folderFiltered].sort((a, b) => {
-      if (sortOrder === "title") {
-        return (a.title || "").localeCompare(b.title || "");
-      }
-
-      const dateA = new Date(a.createdAt || 0).getTime();
-      const dateB = new Date(b.createdAt || 0).getTime();
-
-      return sortOrder === "newest" ? dateB - dateA : dateA - dateB;
-    });
-  }, [filteredNotes, notes, selectedFilter, sortOrder]);
-
-  // ==========================================
-  // ACTIVE HEADER TITLE
-  // ==========================================
-
-  const activeHeaderTitle = useMemo(() => {
-    if (selectedFilter === "ALL") return "All Notes";
-
-    if (selectedFilter === "UNCATEGORIZED") {
-      return "Uncategorized";
-    }
-
-    const found = folders.find((f) => f._id === selectedFilter);
-
-    return found ? found.name : "Notes";
-  }, [selectedFilter, folders]);
-
-  // ==========================================
-  // TOGGLE FOLDER EXPANSION
-  // ==========================================
-
-  const toggleExpandFolder = (folderId) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(folderId)) {
-        next.delete(folderId);
-      } else {
-        next.add(folderId);
-      }
-
-      return next;
-    });
-  };
-
-  // ==========================================
-  // TOGGLE FOLDER EXPLORER
-  // ==========================================
-
-  const handleToggleFolderExplorer = () => {
-    if (window.innerWidth < 768) {
-      setFolderPanelOpen(true);
-      setSidebarOpen((prev) => !prev);
-    } else {
-      setFolderPanelOpen((prev) => !prev);
-    }
-  };
-
-  // ==========================================
-  // OPEN CREATE FOLDER MODAL
-  // ==========================================
-
-  const openCreateFolderModal = (parentFolderId = null) => {
-    setFolderModal({
-      open: true,
-      mode: "create",
-      parentFolderId,
-      targetFolder: null,
-      name: "",
-      color: FOLDER_COLORS[folders.length % FOLDER_COLORS.length],
-      error: "",
-    });
-  };
-
-  // ==========================================
-  // OPEN EDIT FOLDER MODAL
-  // ==========================================
-
-  const openEditFolderModal = (folder) => {
-    setFolderModal({
-      open: true,
-      mode: "edit",
-      parentFolderId: folder.parentFolderId,
-      targetFolder: folder,
-      name: folder.name,
-      color: folder.color || "#8B5CF6",
-      error: "",
-    });
-  };
-
-  // ==========================================
-  // CREATE / UPDATE FOLDER
-  // ==========================================
-
-  const handleSaveFolder = async (e) => {
-    e.preventDefault();
-
-    const trimmed = folderModal.name.trim();
-
-    if (trimmed.length < 2 || trimmed.length > 50) {
-      setFolderModal((prev) => ({
-        ...prev,
-        error: "Folder name must be between 2 and 50 characters.",
-      }));
-      return;
-    }
-
-    try {
-      if (folderModal.mode === "create") {
-        const response = await axios.post(
-          `${BASE_URL}/api/folder/create-folder`,
-          { name: trimmed, parentFolderId: folderModal.parentFolderId || null },
-          { withCredentials: true },
-        );
-        const newFolder = { ...response.data.data, color: folderModal.color };
-        dispatch(addFolder(newFolder));
-
-        // Expand parent folder
-        if (folderModal.parentFolderId) {
-          setExpandedIds((prev) =>
-            new Set(prev).add(folderModal.parentFolderId),
-          );
-        }
-
-        // Select newly created folder
-        dispatch(setSelectedFolder(newFolder._id));
-      } else if (folderModal.mode === "edit" && folderModal.targetFolder) {
-        const response = await axios.patch(
-          `${BASE_URL}/api/folder/edit-folder/${folderModal.targetFolder._id}`,
-          { name: trimmed, color: folderModal.color },
-          { withCredentials: true },
-        );
-        const updatedFolder = {
-          ...folderModal.targetFolder,
-          ...(response.data?.data || {}),
-          _id: folderModal.targetFolder._id,
-          name: trimmed,
-          color: folderModal.color,
-        };
-
-        // Update folder in Redux
-        dispatch(updateFolder(updatedFolder));
-      }
-
-      setFolderModal((prev) => ({ ...prev, open: false }));
-    } catch (error) {
-      const message =
-        error.response?.data?.message ||
-        error.response?.data?.error ||
-        "Unable to save folder. Check your connection and try again.";
-      setFolderModal((prev) => ({ ...prev, error: message }));
-    }
-  };
-
-  // ==========================================
-  // DELETE FOLDER AND ITS DESCENDANTS
-  // ==========================================
-
-  const handleDeleteFolder = async (folder) => {
-    const confirmed = window.confirm(
-      `Delete "${folder.name}" along with all subfolders and notes inside them?`,
+  const toggleTask = (id) => {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
     );
+  };
 
-    if (!confirmed) return;
-
-    // Get selected folder and all nested folder IDs
-    const idsToDelete = getDescendantFolderIds(folders, folder._id);
-
+  const copyShortUrl = async (id, shortUrl) => {
     try {
-      await axios.delete(`${BASE_URL}/api/folder/delete-folder/${folder._id}`, {
-        withCredentials: true,
-      });
-      dispatch(removeFoldersByIds([...idsToDelete]));
-      dispatch(
-        setNotes(notes.filter((note) => !idsToDelete.has(note.folderId))),
-      );
-      if (idsToDelete.has(selectedFilter)) dispatch(setSelectedFolder("ALL"));
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Unable to delete folder.");
+      await navigator.clipboard.writeText(`https://${shortUrl}`);
+      setCopiedId(id);
+      toast.success("Copied short URL");
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      toast.error("Failed to copy URL");
     }
   };
 
-  // ==========================================
-  // NOTE MODAL HANDLERS
-  // ==========================================
+  /* Skeuomorphic / Soft-Purple Card Surface */
+  const card = `break-inside-avoid rounded-3xl border p-5 transition-all duration-200 ${
+    isDark
+      ? "border-white/[0.08] bg-gradient-to-b from-[#171a26] to-[#10121a] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_-1px_0_rgba(0,0,0,0.45),0_14px_34px_rgba(0,0,0,0.5)] hover:border-indigo-400/35"
+      : "border-white bg-gradient-to-b from-[#ffffff] to-[#f6f4fc] shadow-[inset_0_2px_0_rgba(255,255,255,1),inset_0_-3px_8px_rgba(99,102,241,0.06),0_14px_34px_rgba(99,102,241,0.12)] hover:shadow-[inset_0_2px_0_#fff,0_18px_40px_rgba(99,102,241,0.16)]"
+  }`;
 
-  const openAddModal = () => {
-    setEditNote(
-      selectedFilter !== "ALL" && selectedFilter !== "UNCATEGORIZED"
-        ? { folderId: selectedFilter }
-        : null,
-    );
+  const well = `rounded-2xl border transition-all ${
+    isDark
+      ? "border-black/40 bg-[#0e1018] shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),0_1px_0_rgba(255,255,255,0.04)]"
+      : "border-indigo-100/70 bg-[#f1effa] shadow-[inset_0_2px_5px_rgba(79,70,229,0.08),0_1px_0_rgba(255,255,255,0.95)]"
+  }`;
 
-    setDashTitle("Add Note");
-    setOpenModal(true);
+  const heading = isDark ? "text-zinc-100" : "text-zinc-900";
+  const muted = isDark ? "text-zinc-400" : "text-zinc-500";
+  const axisTick = { fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" };
+  const gridStroke = isDark ? "rgba(255,255,255,0.06)" : "rgba(99,102,241,0.1)";
+  const donutColors = ["#6366f1", "#a78bfa", isDark ? "#232636" : "#e4e0fa"];
+
+  const priorityBadge = (priority) => {
+    if (priority === "High") return "bg-rose-500/12 text-rose-500";
+    if (priority === "Medium") return "bg-amber-500/12 text-amber-500";
+    return "bg-emerald-500/12 text-emerald-500";
   };
 
-  const openEditModal = (note) => {
-    setEditNote(note);
-    setDashTitle("Edit Note");
-    setOpenModal(true);
-  };
-
-  const closeModal = () => {
-    setOpenModal(false);
-    setEditNote(null);
-  };
-
-  // ==========================================
-  // JSX
-  // ==========================================
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
     <div
-      className={`min-h-screen ${
-        isDark ? "bg-slate-950 text-zinc-100" : "bg-zinc-50 text-zinc-900"
+      className={`min-h-[calc(100vh-4rem)] w-full px-4 py-6 sm:px-6 lg:px-8 ${
+        isDark ? "bg-[#090b10] text-zinc-100" : "bg-[#f3f1fa] text-zinc-900"
       }`}
     >
-      {/* Mobile backdrop */}
-      <div
-        onClick={() => setSidebarOpen(false)}
-        className={`fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] transition-opacity duration-300 md:hidden ${
-          sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      />
-
-      {/* TWO-PANE SIDEBAR */}
-      <aside
-        className={`fixed left-0 top-16 z-40 flex h-[calc(100vh-4rem)] border-r backdrop-blur-xl transition-all duration-300 md:translate-x-0 ${
-          folderPanelOpen ? "w-[86vw] max-w-80 md:w-80" : "w-16"
-        } ${
-          isDark
-            ? "border-white/5 bg-slate-900/85"
-            : "border-zinc-200/80 bg-white/90"
-        } ${
-          sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-        } md:shadow-none`}
-      >
-        {/* LEFT NAVIGATION ICON RAIL */}
-        <div
-          className={`flex w-16 shrink-0 flex-col items-center gap-3 py-4 ${
-            folderPanelOpen
-              ? isDark
-                ? "border-r border-white/5 bg-slate-950/50"
-                : "border-r border-zinc-200/70 bg-zinc-100/60"
-              : ""
-          }`}
-        >
-          <button
-            type="button"
-            onClick={handleToggleFolderExplorer}
-            title={
-              folderPanelOpen
-                ? "Collapse folder explorer"
-                : "Expand folder explorer"
-            }
-            aria-expanded={folderPanelOpen}
-            aria-label="Toggle folder explorer"
-            className={`flex flex-col items-center gap-1 rounded-xl p-2.5 transition active:scale-95 ${
-              folderPanelOpen
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25"
-                : isDark
-                  ? "bg-white/[0.05] text-indigo-300 hover:bg-indigo-600 hover:text-white"
-                  : "bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white"
-            }`}
-          >
-            {folderPanelOpen ? (
-              <PanelLeftClose size={18} />
-            ) : (
-              <PanelLeftOpen size={18} />
-            )}
-          </button>
-
-          {/* COMMUNITY */}
-          <Link
-            to="/community"
-            onClick={() => setSidebarOpen(false)}
-            title="Community"
-            className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 text-[10px] font-medium transition ${
-              isDark
-                ? "text-zinc-400 hover:bg-white/5 hover:text-emerald-300"
-                : "text-zinc-600 hover:bg-white hover:text-emerald-600"
-            }`}
-          >
-            <span
-              className={`grid h-9 w-9 place-items-center rounded-xl transition ${
-                isDark
-                  ? "bg-white/[0.03] group-hover:bg-emerald-500/15"
-                  : "bg-white group-hover:bg-emerald-50"
-              }`}
-            >
-              <Users size={17} />
-            </span>
-            <span>Community</span>
-          </Link>
-
-          {/* CHATBOT */}
-          <Link
-            to="/chat"
-            onClick={() => setSidebarOpen(false)}
-            title="Chatbot"
-            className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 text-[10px] font-medium transition ${
-              isDark
-                ? "text-zinc-400 hover:bg-white/5 hover:text-amber-300"
-                : "text-zinc-600 hover:bg-white hover:text-amber-600"
-            }`}
-          >
-            <span
-              className={`grid h-9 w-9 place-items-center rounded-xl transition ${
-                isDark
-                  ? "bg-white/[0.03] group-hover:bg-amber-500/15"
-                  : "bg-white group-hover:bg-amber-50"
-              }`}
-            >
-              <MessageCircle size={17} />
-            </span>
-            <span>Chatbot</span>
-          </Link>
-        </div>
-
-        {/* RIGHT FOLDER EXPLORER PANE */}
-        {folderPanelOpen && (
-          <div className="flex min-w-0 flex-1 flex-col justify-between overflow-y-auto p-4">
-            <div>
-              {/* MOBILE CLOSE HEADER */}
-              <div className="mb-3 flex items-center justify-between md:hidden">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Explorer
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(false)}
-                  aria-label="Close sidebar"
-                  className={`rounded-lg p-1.5 transition ${
-                    isDark ? "hover:bg-white/5" : "hover:bg-zinc-100"
-                  }`}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* GREETING */}
-              <div
-                className={`mb-4 flex items-center gap-2.5 rounded-xl border p-2.5 ${
-                  isDark
-                    ? "border-white/5 bg-white/[0.02]"
-                    : "border-zinc-200/70 bg-zinc-50/70"
-                }`}
-              >
-                <span
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tint}`}
-                >
-                  <GreetingIcon size={15} />
-                </span>
-
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold">
-                    {greeting}
-
-                    {user?.firstName && (
-                      <span className="bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
-                        , {user.firstName}
-                      </span>
-                    )}
-                  </p>
-
-                  <p
-                    className={`truncate text-[11px] ${
-                      isDark ? "text-zinc-400" : "text-zinc-500"
-                    }`}
-                  >
-                    {today}
-                  </p>
-                </div>
-              </div>
-
-              {/* FOLDERS HEADER */}
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Folder size={16} className="text-amber-500" />
-                  <span className="text-sm font-semibold tracking-tight">
-                    Folders
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openCreateFolderModal(null)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm shadow-indigo-600/25 transition hover:bg-indigo-500 active:scale-95"
-                >
-                  <Plus size={13} />
-                  <span>New Folder</span>
-                </button>
-              </div>
-
-              {/* ALL NOTES AND UNCATEGORIZED */}
-              <div className="space-y-1">
-                {/* ALL NOTES */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatch(setSelectedFolder("ALL"));
-                    setSidebarOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition ${
-                    selectedFilter === "ALL"
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
-                      : isDark
-                        ? "text-zinc-300 hover:bg-white/[0.04]"
-                        : "text-zinc-700 hover:bg-zinc-100"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <LayoutGrid size={16} />
-                    <span>All Notes</span>
-                  </span>
-
-                  <span
-                    className={`text-xs tabular-nums ${
-                      selectedFilter === "ALL"
-                        ? "text-indigo-100"
-                        : isDark
-                          ? "text-zinc-400"
-                          : "text-zinc-500"
-                    }`}
-                  >
-                    {notes.length}
-                  </span>
-                </button>
-
-                {/* UNCATEGORIZED */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatch(setSelectedFolder("UNCATEGORIZED"));
-                    setSidebarOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition ${
-                    selectedFilter === "UNCATEGORIZED"
-                      ? isDark
-                        ? "bg-indigo-600/20 text-indigo-300 ring-1 ring-indigo-500/30"
-                        : "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
-                      : isDark
-                        ? "text-zinc-300 hover:bg-white/[0.04]"
-                        : "text-zinc-700 hover:bg-zinc-100"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Inbox size={16} className="text-zinc-400" />
-                    <span>Uncategorized</span>
-                  </span>
-
-                  <span
-                    className={`text-xs tabular-nums ${
-                      isDark ? "text-zinc-500" : "text-zinc-400"
-                    }`}
-                  >
-                    {uncategorizedCount}
-                  </span>
-                </button>
-              </div>
-
-              {/* DIVIDER */}
-              <div
-                className={`my-3 h-px ${
-                  isDark ? "bg-white/5" : "bg-zinc-200/80"
-                }`}
-              />
-
-              {/* RECURSIVE FOLDER TREE */}
-              <div className="space-y-0.5">
-                {folderTree.map((rootNode) => (
-                  <FolderTreeNode
-                    key={rootNode._id}
-                    node={rootNode}
-                    depth={0}
-                    selectedFilter={selectedFilter}
-                    onSelectFolder={(id) => {
-                      dispatch(setSelectedFolder(id));
-                      setSidebarOpen(false);
-                    }}
-                    expandedIds={expandedIds}
-                    onToggleExpand={toggleExpandFolder}
-                    noteCountsByFolder={noteCountsByFolder}
-                    onAddSubfolder={openCreateFolderModal}
-                    onEditFolder={openEditFolderModal}
-                    onDeleteFolder={handleDeleteFolder}
-                    isDark={isDark}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* BOTTOM HELPER TIP */}
-            <div
-              className={`mt-6 rounded-2xl border p-3.5 ${
-                isDark
-                  ? "border-white/10 bg-gradient-to-br from-indigo-500/10 via-white/[0.02] to-violet-500/10"
-                  : "border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white"
-              }`}
-            >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                    isDark
-                      ? "bg-amber-400/15 text-amber-300"
-                      : "bg-amber-100 text-amber-600"
-                  }`}
-                >
-                  <Lightbulb size={16} />
-                </span>
-
-                <div>
-                  <p className="text-xs font-semibold leading-snug">
-                    Organize your notes with folders!
-                  </p>
-
-                  <p
-                    className={`mt-1 text-[11px] leading-relaxed ${
-                      isDark ? "text-zinc-400" : "text-zinc-500"
-                    }`}
-                  >
-                    Nest unlimited sub-folders to keep every topic tidy.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </aside>
-
-      {/* MAIN NOTES WORKSPACE */}
-      <main
-        className={`px-4 pb-28 pt-20 transition-all duration-300 sm:px-6 md:pt-24 ${
-          folderPanelOpen ? "md:ml-80" : "md:ml-16"
-        } md:px-8`}
-      >
-        {/* MOBILE TOP EXPLORER TRIGGER */}
-        <div className="mb-4 flex items-center justify-between md:hidden">
-          <button
-            type="button"
-            onClick={() => {
-              setFolderPanelOpen(true);
-              setSidebarOpen(true);
-            }}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition active:scale-95 ${
-              isDark
-                ? "border-white/10 bg-slate-900 text-zinc-200"
-                : "border-zinc-200 bg-white text-zinc-700 shadow-sm"
-            }`}
-          >
-            <Menu size={16} />
-            <span>Folders</span>
-          </button>
-        </div>
-
-        {/* SECTION HEADER */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto max-w-7xl space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-                {activeHeaderTitle}
-              </h1>
-
-              <span
-                className={`text-base font-medium tabular-nums sm:text-lg ${
-                  isDark ? "text-zinc-400" : "text-zinc-500"
-                }`}
-              >
-                ({displayedNotes.length})
+            <h1 className={`text-2xl font-bold tracking-tight ${heading}`}>
+              {greeting},{" "}
+              <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">
+                {user?.firstName || "Abinash"}
               </span>
-            </div>
-
-            <div className="mt-1.5 h-1 w-12 rounded-full bg-indigo-600" />
-          </div>
-
-          {/* SORT AND VIEW CONTROLS */}
-          <div className="flex items-center gap-2">
-            {/* 3. Sort Dropdown UI */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsSortOpen(!isSortOpen)}
-                aria-label="Sort notes"
-                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium outline-none transition sm:px-3 ${
-                  isDark
-                    ? "border-white/10 bg-slate-900 text-zinc-200 hover:border-white/20"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
-                }`}
-              >
-                <span>
-                  {sortOrder === "newest" && "Sort: Newest"}
-                  {sortOrder === "oldest" && "Sort: Oldest"}
-                  {sortOrder === "title" && "Sort: A–Z"}
-                </span>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    isSortOpen ? "rotate-180" : ""
-                  }`}
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-
-              {isSortOpen && (
-                <div
-                  className={`absolute right-0 z-30 mt-1.5 min-w-[130px] rounded-xl border p-1 shadow-lg ${
-                    isDark
-                      ? "border-white/10 bg-[#0d111a] text-zinc-200"
-                      : "border-zinc-200 bg-white text-zinc-700"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortOrder("newest");
-                      setIsSortOpen(false);
-                    }}
-                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                      sortOrder === "newest"
-                        ? isDark
-                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
-                          : "bg-indigo-50 font-semibold text-indigo-600"
-                        : isDark
-                          ? "hover:bg-white/[0.06]"
-                          : "hover:bg-zinc-100"
-                    }`}
-                  >
-                    Sort: Newest
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortOrder("oldest");
-                      setIsSortOpen(false);
-                    }}
-                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                      sortOrder === "oldest"
-                        ? isDark
-                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
-                          : "bg-indigo-50 font-semibold text-indigo-600"
-                        : isDark
-                          ? "hover:bg-white/[0.06]"
-                          : "hover:bg-zinc-100"
-                    }`}
-                  >
-                    Sort: Oldest
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortOrder("title");
-                      setIsSortOpen(false);
-                    }}
-                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                      sortOrder === "title"
-                        ? isDark
-                          ? "bg-indigo-500/15 font-semibold text-indigo-300"
-                          : "bg-indigo-50 font-semibold text-indigo-600"
-                        : isDark
-                          ? "hover:bg-white/[0.06]"
-                          : "hover:bg-zinc-100"
-                    }`}
-                  >
-                    Sort: A–Z
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div
-              className={`flex items-center rounded-xl border p-1 ${
-                isDark
-                  ? "border-white/10 bg-slate-900"
-                  : "border-zinc-200 bg-white"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                aria-label="Grid view"
-                className={`rounded-lg p-1.5 transition ${
-                  viewMode === "grid"
-                    ? "bg-indigo-600 text-white"
-                    : isDark
-                      ? "text-zinc-400 hover:text-zinc-200"
-                      : "text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                <LayoutGrid size={15} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                aria-label="List view"
-                className={`rounded-lg p-1.5 transition ${
-                  viewMode === "list"
-                    ? "bg-indigo-600 text-white"
-                    : isDark
-                      ? "text-zinc-400 hover:text-zinc-200"
-                      : "text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                <List size={15} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* NOTES GRID / EMPTY STATE */}
-        {displayedNotes.length === 0 ? (
-          <div className="mx-auto flex max-w-md flex-col items-center justify-center px-4 py-20 text-center">
-            <div
-              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors ${
-                isDark
-                  ? "border-white/10 bg-white/[0.03] text-indigo-400"
-                  : "border-zinc-200/80 bg-zinc-50 text-indigo-600"
-              }`}
-            >
-              <FileText size={20} strokeWidth={1.75} />
-            </div>
-
-            <h3
-              className={`text-base font-semibold tracking-tight ${
-                isDark ? "text-zinc-100" : "text-zinc-900"
-              }`}
-            >
-              No notes in {activeHeaderTitle}
-            </h3>
-
-            <p
-              className={`mt-1.5 max-w-xs text-xs leading-relaxed ${
-                isDark ? "text-zinc-500" : "text-zinc-400"
-              }`}
-            >
-              Create a note using the <span className="font-medium">+</span>{" "}
-              button below, or select another folder from the sidebar.
+            </h1>
+            <p className={`mt-0.5 text-xs ${muted}`}>
+              Your NoteFlow workspace overview &amp; productivity metrics.
             </p>
           </div>
-        ) : (
-          <div
-            className={
-              viewMode === "grid"
-                ? "grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4"
-                : "flex flex-col gap-3 sm:gap-4"
-            }
-          >
-            {displayedNotes.map((note) => (
-              <NoteCard
-                key={note._id}
-                note={note}
-                folders={folders}
-                modal={() => openEditModal(note)}
-              />
-            ))}
-          </div>
-        )}
-      </main>
 
-      {/* FLOATING ADD NOTE BUTTON */}
-      <button
-        onClick={openAddModal}
-        aria-label="Add note"
-        className="fixed bottom-6 right-6 z-30 grid h-13 w-13 place-items-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition hover:-translate-y-0.5 hover:bg-indigo-500 active:scale-95 sm:bottom-8 sm:right-8 sm:h-14 sm:w-14"
-      >
-        <Plus size={24} />
-      </button>
-
-      {/* EXISTING NOTE MODAL */}
-      {openModal && (
-        <NoteModal
-          close={closeModal}
-          dashTitle={dashTitle}
-          editNote={editNote}
-          folders={folders}
-        />
-      )}
-
-      {/* CREATE / EDIT FOLDER MODAL */}
-      {folderModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div
-            className={`w-full max-w-sm rounded-2xl border p-5 shadow-2xl ${
-              isDark
-                ? "border-white/10 bg-slate-900 text-zinc-100"
-                : "border-zinc-200 bg-white text-zinc-900"
-            }`}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-semibold">
-                {folderModal.mode === "create"
-                  ? folderModal.parentFolderId
-                    ? "Create Subfolder"
-                    : "New Folder"
-                  : "Edit Folder"}
-              </h3>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setFolderModal((prev) => ({
-                    ...prev,
-                    open: false,
-                  }))
-                }
-                className={`rounded-lg p-1 ${
-                  isDark ? "hover:bg-white/10" : "hover:bg-zinc-100"
-                }`}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveFolder} className="space-y-4">
-              {/* FOLDER NAME */}
-              <div>
-                <label
-                  className={`mb-1.5 block text-xs font-medium ${
-                    isDark ? "text-zinc-400" : "text-zinc-600"
-                  }`}
-                >
-                  Folder Name
-                </label>
-
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="e.g., Spring Boot"
-                  value={folderModal.name}
-                  onChange={(e) =>
-                    setFolderModal((prev) => ({
-                      ...prev,
-                      name: e.target.value,
-                      error: "",
-                    }))
-                  }
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition ${
-                    isDark
-                      ? "border-white/10 bg-slate-950 text-zinc-100 focus:border-indigo-500"
-                      : "border-zinc-200 bg-zinc-50 text-zinc-900 focus:border-indigo-500"
-                  }`}
-                />
-                {folderModal.error && (
-                  <p role="alert" className="mt-2 text-xs text-rose-500">
-                    {folderModal.error}
-                  </p>
-                )}
-              </div>
-
-              {/* FOLDER COLOR */}
-              <div>
-                <label
-                  className={`mb-1.5 block text-xs font-medium ${
-                    isDark ? "text-zinc-400" : "text-zinc-600"
-                  }`}
-                >
-                  Folder Color
-                </label>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {FOLDER_COLORS.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() =>
-                        setFolderModal((prev) => ({
-                          ...prev,
-                          color: hex,
-                        }))
-                      }
-                      style={{ backgroundColor: hex }}
-                      className={`h-7 w-7 rounded-full transition ${
-                        folderModal.color === hex
-                          ? "scale-110 ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-900"
-                          : "opacity-80 hover:opacity-100"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* MODAL BUTTONS */}
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFolderModal((prev) => ({
-                      ...prev,
-                      open: false,
-                    }))
-                  }
-                  className={`rounded-xl px-4 py-2 text-xs font-medium transition ${
-                    isDark
-                      ? "bg-white/5 text-zinc-300 hover:bg-white/10"
-                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                  }`}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-sm shadow-indigo-600/25 transition hover:bg-indigo-500"
-                >
-                  {folderModal.mode === "create" ? "Create" : "Save"}
-                </button>
-              </div>
-            </form>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate("/note")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition active:scale-[0.97] ${
+                isDark
+                  ? "border-white/10 bg-[#171a26] text-zinc-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-indigo-400/40"
+                  : "border-white bg-white text-zinc-700 shadow-[0_6px_16px_rgba(99,102,241,0.12),inset_0_1px_0_#fff] hover:text-indigo-600"
+              }`}
+            >
+              <Plus size={14} /> New Note
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/chat")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_rgba(79,70,229,0.35)] transition hover:brightness-105 active:scale-[0.97]"
+            >
+              <Sparkles size={14} /> Ask AI
+            </button>
           </div>
         </div>
-      )}
+
+        {/* Full-Width Hero Combo Graph */}
+        <section className={card}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <TrendingUp size={16} className="text-indigo-500" />
+              <h2 className={`text-sm font-semibold ${heading}`}>
+                Weekly Productivity Overview
+              </h2>
+            </div>
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className={`flex items-center gap-1.5 ${muted}`}>
+                <span className="h-2 w-2 rounded-sm bg-indigo-500" />
+                Tasks
+              </span>
+              <span className={`flex items-center gap-1.5 ${muted}`}>
+                <span className="h-2 w-2 rounded-full bg-violet-400" />
+                Notes
+              </span>
+              <span className={`flex items-center gap-1.5 ${muted}`}>
+                <span className="h-0.5 w-3 rounded bg-indigo-900 dark:bg-indigo-200" />
+                Trend
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[240px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={COMBO_DATA}
+                margin={{ top: 10, right: 8, left: -24, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="nfAreaSkeu" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.55} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0.12} />
+                  </linearGradient>
+                  <linearGradient id="nfBarSkeu" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#818cf8" />
+                    <stop offset="100%" stopColor="#6366f1" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke={gridStroke}
+                />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={axisTick}
+                />
+                <YAxis axisLine={false} tickLine={false} tick={axisTick} />
+                <Tooltip content={<CustomTooltip isDark={isDark} />} />
+                <Area
+                  type="monotone"
+                  dataKey="area"
+                  name="Notes"
+                  fill="url(#nfAreaSkeu)"
+                  stroke="#8b5cf6"
+                  strokeWidth={1.5}
+                />
+                <Bar
+                  dataKey="bars"
+                  name="Tasks"
+                  fill="url(#nfBarSkeu)"
+                  radius={[8, 8, 0, 0]}
+                  barSize={26}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="line"
+                  name="Trend"
+                  stroke={isDark ? "#c4b5fd" : "#312e81"}
+                  strokeWidth={2.5}
+                  dot={{
+                    r: 3.5,
+                    fill: isDark ? "#171a26" : "#fff",
+                    strokeWidth: 2,
+                  }}
+                  activeDot={{ r: 5.5 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-500 px-4 py-2 text-[11px] font-medium text-white shadow-[0_6px_16px_rgba(79,70,229,0.28)]">
+            <span className="flex items-center gap-1.5">
+              <Zap size={12} /> +18% more productive than last week
+            </span>
+            <span className="font-mono opacity-90">Mon – Sun</span>
+          </div>
+        </section>
+
+        {/* SCATTERED / MASONRY CARDS (Varied Heights) */}
+        <div className="columns-1 gap-5 space-y-5 md:columns-2 lg:columns-3">
+          {/* 1. Donut Chart Card (Compact) */}
+          <section className={`${card} flex items-center gap-4`}>
+            <div
+              className={`relative grid h-[120px] w-[120px] shrink-0 place-items-center rounded-full ${
+                isDark
+                  ? "bg-[#0e1018] shadow-[inset_0_4px_10px_rgba(0,0,0,0.7),0_1px_0_rgba(255,255,255,0.05)]"
+                  : "bg-[#f1effa] shadow-[inset_0_4px_10px_rgba(79,70,229,0.14),0_2px_0_#fff]"
+              }`}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={DONUT_DATA}
+                    dataKey="value"
+                    innerRadius={36}
+                    outerRadius={50}
+                    paddingAngle={4}
+                    stroke="none"
+                  >
+                    {DONUT_DATA.map((entry, idx) => (
+                      <Cell key={entry.name} fill={donutColors[idx]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip isDark={isDark} />} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className={`font-mono text-lg font-bold ${heading}`}>
+                  68%
+                </span>
+                <span
+                  className={`text-[9px] uppercase tracking-wider ${muted}`}
+                >
+                  Done
+                </span>
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              {[
+                { label: "Completed", val: "68%", dot: "bg-indigo-500" },
+                { label: "In Progress", val: "20%", dot: "bg-violet-400" },
+                {
+                  label: "Pending",
+                  val: "12%",
+                  dot: isDark ? "bg-zinc-600" : "bg-indigo-200",
+                },
+              ].map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center justify-between text-xs"
+                >
+                  <span className={`flex items-center gap-2 ${muted}`}>
+                    <span className={`h-2 w-2 rounded-full ${row.dot}`} />
+                    {row.label}
+                  </span>
+                  <span className={`font-mono font-semibold ${heading}`}>
+                    {row.val}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. Recent Notes Card (Tall) */}
+          <section className={card}>
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`grid h-8 w-8 place-items-center rounded-xl ${
+                    isDark
+                      ? "bg-indigo-500/15 text-indigo-400"
+                      : "bg-indigo-50 text-indigo-600"
+                  }`}
+                >
+                  <StickyNote size={15} />
+                </span>
+                <h2 className={`text-sm font-semibold ${heading}`}>
+                  Recent Notes
+                </h2>
+              </div>
+              <Link
+                to="/note"
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-indigo-500 hover:underline"
+              >
+                View all <ArrowUpRight size={12} />
+              </Link>
+            </div>
+            <div className="space-y-2.5">
+              {RECENT_NOTES.map((note) => (
+                <Link
+                  key={note.id}
+                  to="/note"
+                  className={`${well} flex items-center justify-between gap-3 px-3 py-2.5 hover:border-indigo-400/50`}
+                >
+                  <div className="min-w-0">
+                    <p className={`truncate text-xs font-semibold ${heading}`}>
+                      {note.title}
+                    </p>
+                    <p
+                      className={`mt-0.5 flex items-center gap-2 text-[10px] ${muted}`}
+                    >
+                      <span>{note.folder}</span>
+                      <span>•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={10} /> {note.time}
+                      </span>
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
+                      isDark
+                        ? "bg-indigo-500/15 text-indigo-300"
+                        : "bg-indigo-100/80 text-indigo-600"
+                    }`}
+                  >
+                    {note.tag}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* 3. Recent Tasks Card (Extra Tall) */}
+          <section className={card}>
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`grid h-8 w-8 place-items-center rounded-xl ${
+                    isDark
+                      ? "bg-violet-500/15 text-violet-400"
+                      : "bg-violet-50 text-violet-600"
+                  }`}
+                >
+                  <ListChecks size={15} />
+                </span>
+                <h2 className={`text-sm font-semibold ${heading}`}>
+                  Recent Tasks
+                </h2>
+              </div>
+              <Link
+                to="/todos"
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-indigo-500 hover:underline"
+              >
+                View all <ArrowUpRight size={12} />
+              </Link>
+            </div>
+            <div className="space-y-2.5">
+              {tasks.map((task) => (
+                <div
+                  key={task.id}
+                  className={`${well} flex items-center gap-2.5 px-3 py-2.5`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTask(task.id)}
+                    aria-label="Toggle task"
+                    className="shrink-0 text-zinc-400 transition hover:text-indigo-500"
+                  >
+                    {task.done ? (
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                    ) : (
+                      <Circle size={16} />
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-xs font-semibold ${
+                        task.done ? `${muted} line-through` : heading
+                      }`}
+                    >
+                      {task.title}
+                    </p>
+                    <p className={`mt-0.5 text-[10px] ${muted}`}>
+                      Due: {task.due}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${priorityBadge(
+                      task.priority,
+                    )}`}
+                  >
+                    {task.priority}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 4. Status Bars Card (Short) */}
+          <section className={card}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className={`text-sm font-semibold ${heading}`}>Status</h2>
+              <span className={`text-[11px] font-medium ${muted}`}>
+                Overview
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {STATUS_BARS.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center gap-3 text-xs"
+                >
+                  <span
+                    className={`w-14 shrink-0 font-mono text-[11px] font-semibold ${muted}`}
+                  >
+                    {row.count} {row.label.slice(0, 3)}
+                  </span>
+                  <div
+                    className={`h-2 flex-1 overflow-hidden rounded-full ${
+                      isDark
+                        ? "bg-[#0c0e15] shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)]"
+                        : "bg-[#eae7f9] shadow-[inset_0_1px_3px_rgba(79,70,229,0.14)]"
+                    }`}
+                  >
+                    <div
+                      className={`h-full rounded-full ${row.color} transition-all duration-500`}
+                      style={{ width: `${row.value}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 5. 3x3 Workspace Icon Stats Grid (Medium) */}
+          <section className={card}>
+            <div className="grid grid-cols-3 gap-2.5">
+              {WORKSPACE_GRID.map(({ label, value, icon: Icon, color }) => (
+                <div
+                  key={label}
+                  className={`${well} flex flex-col items-center justify-center gap-1 p-2.5 text-center`}
+                >
+                  <div className="flex items-center gap-1">
+                    <Icon size={13} className={color} />
+                    <span className={`font-mono text-xs font-bold ${heading}`}>
+                      {value}
+                    </span>
+                  </div>
+                  <span className={`truncate text-[10px] ${muted}`}>
+                    {label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 6. Recent Generated URLs Card (Medium) */}
+          <section className={card}>
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`grid h-8 w-8 place-items-center rounded-xl ${
+                    isDark
+                      ? "bg-sky-500/15 text-sky-400"
+                      : "bg-sky-50 text-sky-600"
+                  }`}
+                >
+                  <Link2 size={15} />
+                </span>
+                <h2 className={`text-sm font-semibold ${heading}`}>
+                  Recent URLs
+                </h2>
+              </div>
+              <Link
+                to="/shortener"
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-indigo-500 hover:underline"
+              >
+                View all <ArrowUpRight size={12} />
+              </Link>
+            </div>
+            <div className="space-y-2.5">
+              {RECENT_URLS.map((item) => (
+                <div
+                  key={item.id}
+                  className={`${well} flex items-center justify-between gap-2.5 px-3 py-2.5`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-mono text-xs font-semibold text-indigo-500">
+                      {item.short}
+                    </p>
+                    <p className={`mt-0.5 truncate text-[10px] ${muted}`}>
+                      {item.original}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        isDark
+                          ? "bg-white/[0.06] text-zinc-300"
+                          : "bg-white text-zinc-600"
+                      }`}
+                    >
+                      {item.clicks}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyShortUrl(item.id, item.short)}
+                      aria-label="Copy short URL"
+                      className={`grid h-7 w-7 place-items-center rounded-lg transition ${
+                        isDark
+                          ? "text-zinc-400 hover:bg-white/10 hover:text-white"
+                          : "text-zinc-500 hover:bg-white hover:text-indigo-600"
+                      }`}
+                    >
+                      {copiedId === item.id ? (
+                        <Check size={13} className="text-emerald-500" />
+                      ) : (
+                        <Copy size={13} />
+                      )}
+                    </button>
+                    <a
+                      href={`https://${item.original}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Open original URL"
+                      className={`grid h-7 w-7 place-items-center rounded-lg transition ${
+                        isDark
+                          ? "text-zinc-400 hover:bg-white/10 hover:text-white"
+                          : "text-zinc-500 hover:bg-white hover:text-indigo-600"
+                      }`}
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

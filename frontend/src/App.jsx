@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./App.css";
 import Body from "./components/Body";
-import Dashboard from "./components/Dashboard";
+import Note from "./components/Note";
 import Auth from "./components/Auth";
 import ProfileEdit from "./components/ProfileEdit";
 import { Provider } from "react-redux";
@@ -16,6 +16,8 @@ import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import ChangePassword from "./components/ChangePassword";
 import Todo from "./components/Todo";
+import Dashboard from "./components/Dashboard";
+import RichTextGuide from "./components/RichTextGuide";
 
 function App() {
   return (
@@ -25,11 +27,11 @@ function App() {
           <Toaster position="bottom-right" />
           <Routes>
             {/* Public Pages */}
-            <Route path="login" element={<Auth />} />
+            <Route path="/login" element={<Auth />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
 
-            {/* Protected Main Layout */}
+            {/* Protected Main Layout (Sidebar + Navbar) */}
             <Route
               path="/"
               element={
@@ -39,36 +41,14 @@ function App() {
               }
             >
               <Route index element={<Dashboard />} />
+              <Route path="note" element={<Note />} />
+              <Route path="todos" element={<Todo />} />
+              <Route path="community" element={<Community />} />
+              <Route path="chat" element={<ChatBot />} />
               <Route path="profile" element={<ProfileEdit />} />
+              <Route path="change-password" element={<ChangePassword />} />
+              <Route path="writing" element={<RichTextGuide />} />
             </Route>
-
-            <Route path="/todos" element={<Todo />} />
-            {/* Other Protected Pages */}
-            <Route
-              path="community"
-              element={
-                <ProtectedRoute>
-                  <Community />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="chat"
-              element={
-                <ProtectedRoute>
-                  <ChatBot />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/change-password"
-              element={
-                <ProtectedRoute>
-                  <ChangePassword />
-                </ProtectedRoute>
-              }
-            />
 
             <Route path="*" element={<Error />} />
           </Routes>

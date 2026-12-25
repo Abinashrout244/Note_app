@@ -1,4 +1,5 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import {
@@ -502,6 +503,8 @@ function DetailPanel({ task, onChange, onClose, onDelete }) {
 /* ---------- app ---------- */
 
 export default function Todo() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const taskInputRef = useRef(null);
   const { theme, search } = useContext(ThemeContext);
   const isDark = theme === "Dark";
   const c = T(isDark);
@@ -524,6 +527,14 @@ export default function Todo() {
       /* storage unavailable */
     }
   }, [tasks]);
+
+  const createAction = searchParams.get("create");
+  useEffect(() => {
+    if (createAction !== "task") return;
+    setText("");
+    taskInputRef.current?.focus();
+    setSearchParams(new URLSearchParams(), { replace: true });
+  }, [createAction, setSearchParams]);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && setSelectedId(null);
@@ -595,6 +606,7 @@ export default function Todo() {
       createdAt: Date.now(),
     };
     setTasks((p) => [t, ...p]);
+    toast.success("Task created");
     setText("");
     setDue("");
     setPriority(view === "important" ? "high" : "medium");
@@ -767,6 +779,7 @@ export default function Todo() {
             <div className="flex items-center gap-3">
               <Plus size={18} className="shrink-0 text-indigo-500" />
               <input
+                ref={taskInputRef}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addTask()}

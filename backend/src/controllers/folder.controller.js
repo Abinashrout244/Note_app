@@ -4,7 +4,7 @@ const { noteModel } = require("../models/notes.model");
 
 const createFolder = async (req, res) => {
   try {
-    const { name, parentFolderId } = req.body;
+    const { name, parentFolderId, color } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: "Name Required" });
     }
@@ -32,6 +32,7 @@ const createFolder = async (req, res) => {
       name: name.trim(),
       userId: req.getUser._id,
       parentFolderId: parentFolderId || null,
+      ...(color !== undefined && { color }),
     });
 
     return res.status(201).json({

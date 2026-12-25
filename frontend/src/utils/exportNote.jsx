@@ -1,6 +1,11 @@
 import { jsPDF } from "jspdf";
-import { Document, Packer, Paragraph, HeadingLevel } from "docx";
+import { Document, Packer, Paragraph, HeadingLevel, TextRun } from "docx";
 import { saveAs } from "file-saver";
+import {
+  getNoteContentBlocks,
+  noteHtmlToMarkdown,
+  noteHtmlToText,
+} from "./noteContent";
 
 const getFileName = (title) => {
   const safeName = (title || "Untitled Note")
@@ -32,7 +37,7 @@ Last Updated: ${updated}
 
 --------------------------------
 
-${note.content}
+${noteHtmlToText(note.content || "")}
 `;
 
   const blob = new Blob([content], {
@@ -56,7 +61,7 @@ export function exportMarkdown(note) {
 
 ---
 
-${note.content}
+${noteHtmlToMarkdown(note.content || "")}
 `;
 
   const blob = new Blob([content], {
@@ -124,23 +129,30 @@ export function exportPDF(note) {
   pdf.line(margin, y, pageWidth - margin, y);
   y += 12;
 
-  // Content
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(11);
+  // Content blocks keep paragraph, heading, quote, and list structure.
   pdf.setTextColor(40, 40, 40);
-
-  const paragraphs = (note.content || "").split("\n");
-
-  paragraphs.forEach((paragraph) => {
-    const lines = pdf.splitTextToSize(paragraph || " ", maxWidth);
-
+  getNoteContentBlocks(note.content || "").forEach((block) => {
+    const text = (block.runs || []).map((run) => run.text).join("").trim();
+    if (!text) return;
+    const fontSize =
+      block.heading === 1 ? 16 : block.heading === 2 ? 14 : block.heading ? 12 : 11;
+    const indent = block.bullet || block.numbered ? 6 : block.quote ? 4 : 0;
+    const prefix = block.bullet
+      ? "- "
+      : block.numbered
+        ? `${block.listIndex || 1}. `
+        : block.quote
+          ? "> "
+          : "";
+    pdf.setFont("helvetica", block.heading ? "bold" : "normal");
+    pdf.setFontSize(fontSize);
+    const lines = pdf.splitTextToSize(`${prefix}${text}`, maxWidth - indent);
     lines.forEach((line) => {
-      checkPage(7);
-      pdf.text(line, margin, y);
-      y += 7;
+      checkPage(fontSize * 0.7);
+      pdf.text(line, margin + indent, y);
+      y += fontSize * 0.7;
     });
-
-    y += 3;
+    y += block.heading ? 3 : 5;
   });
 
   pdf.save(`${getFileName(note.title)}.pdf`);
@@ -171,9 +183,34 @@ export async function exportDOCX(note) {
     new Paragraph({ text: "" }),
   ];
 
-  // Preserve line breaks as separate paragraphs
-  (note.content || "").split("\n").forEach((line) => {
-    children.push(new Paragraph({ text: line }));
+  const headingLevels = {
+    1: HeadingLevel.HEADING_1,
+    2: HeadingLevel.HEADING_2,
+    3: HeadingLevel.HEADING_3,
+    4: HeadingLevel.HEADING_4,
+    5: HeadingLevel.HEADING_5,
+    6: HeadingLevel.HEADING_6,
+  };
+  getNoteContentBlocks(note.content || "").forEach((block) => {
+    const runs = (block.runs || []).map(
+      (run) =>
+        new TextRun({
+          text: run.text,
+          bold: run.bold,
+          italics: run.italics,
+          underline: run.underline,
+        }),
+    );
+    const prefix = block.bullet ? "- " : block.numbered ? `${block.listIndex || 1}. ` : "";
+    if (prefix) runs.unshift(new TextRun({ text: prefix }));
+    if (!runs.length) return;
+    children.push(
+      new Paragraph({
+        children: runs,
+        heading: headingLevels[block.heading] || undefined,
+        indent: block.quote ? { left: 480 } : undefined,
+      }),
+    );
   });
 
   const doc = new Document({

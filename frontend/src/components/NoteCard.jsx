@@ -1,275 +1,300 @@
 import axios from "axios";
 import React, { useContext, useEffect, useRef, useState } from "react";
-const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 import { useDispatch } from "react-redux";
-import { deleteNote } from "../utils/NoteSlice";
 import { motion, AnimatePresence } from "framer-motion";
-import { ThemeContext } from "../utils/ThemeContext";
 import toast from "react-hot-toast";
 import {
   Pencil,
   Trash2,
   Download,
-  Clock,
   FileDown,
   FileType,
   AlignLeft,
   FileCode2,
+  MoreVertical,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
+import { deleteNote } from "../utils/NoteSlice";
+import { ThemeContext } from "../utils/ThemeContext";
 import {
   exportPDF,
   exportDOCX,
   exportTXT,
   exportMarkdown,
 } from "../utils/exportNote";
+import { sanitizeNoteHtml } from "../utils/noteContent";
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+const UNCATEGORIZED_COLOR = "#71717A";
+const DEFAULT_FOLDER_COLOR = "#8B5CF6";
 
 const EXPORT_OPTIONS = [
-  {
-    type: "pdf",
-    label: "PDF",
-    icon: FileDown,
-    chip: "bg-rose-500/10 text-rose-500",
-  },
-  {
-    type: "docx",
-    label: "Word",
-    icon: FileType,
-    chip: "bg-sky-500/10 text-sky-500",
-  },
-  {
-    type: "txt",
-    label: "Text",
-    icon: AlignLeft,
-    chip: "bg-zinc-500/10 text-zinc-500",
-  },
+  { type: "pdf", label: "PDF", icon: FileDown, tint: "text-rose-500" },
+  { type: "docx", label: "Word", icon: FileType, tint: "text-sky-500" },
+  { type: "txt", label: "Text", icon: AlignLeft, tint: "text-zinc-500" },
   {
     type: "markdown",
     label: "Markdown",
     icon: FileCode2,
-    chip: "bg-indigo-500/10 text-indigo-500",
+    tint: "text-indigo-500",
   },
 ];
 
-export default function NoteCard({ note, modal }) {
+const timeAgo = (value) => {
+  const seconds = Math.round((new Date(value) - Date.now()) / 1000);
+  if (Number.isNaN(seconds)) return "";
+  if (Math.abs(seconds) < 60) return "just now";
+
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "always" });
+  const units = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["week", 604800],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  const [unit, size] = units.find(([, s]) => Math.abs(seconds) >= s);
+  return rtf.format(Math.trunc(seconds / size), unit);
+};
+
+export default function NoteCard({ note, folders = [], modal, onOpen }) {
   const dispatch = useDispatch();
   const { theme } = useContext(ThemeContext);
   const isDark = theme === "Dark";
 
-  const [showExport, setShowExport] = useState(false);
-  const exportRef = useRef(null);
+  // null = closed, "main" = actions, "export" = file types
+  const [menu, setMenu] = useState(null);
+  const menuRef = useRef(null);
 
-  // close on outside click / Escape
   useEffect(() => {
-    if (!showExport) return;
+    if (!menu) return;
     const onDown = (e) => {
-      if (exportRef.current && !exportRef.current.contains(e.target)) {
-        setShowExport(false);
-      }
+      if (!menuRef.current?.contains(e.target)) setMenu(null);
     };
-    const onKey = (e) => e.key === "Escape" && setShowExport(false);
+    const onKey = (e) => e.key === "Escape" && setMenu(null);
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [showExport]);
+  }, [menu]);
 
-  const isUpdated =
-    new Date(note?.updatedAt) - new Date(note?.createdAt) > 1000;
-  const stamp = new Date(isUpdated ? note.updatedAt : note.createdAt);
-  const date = stamp.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  const time = stamp.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  // Top bar color follows the note's folder
+  const folderId = note.folderId?._id || note.folderId;
+  const folder = folders.find((f) => f._id === folderId);
+  const barColor = folderId
+    ? folder?.color || DEFAULT_FOLDER_COLOR
+    : UNCATEGORIZED_COLOR;
+
+  const stamp = note.updatedAt || note.createdAt;
 
   const handleDelete = async () => {
+    setMenu(null);
     try {
-      await axios.delete(BASE_URL + "/api/note/delete-note/" + note._id, {
+      await axios.delete(`${BASE_URL}/api/note/delete-note/${note._id}`, {
         withCredentials: true,
       });
-      dispatch(deleteNote(note?._id));
-      toast.success("Note Deleted Successfully ");
-    } catch (err) {
-      console.log(err.response);
+      dispatch(deleteNote(note._id));
+      toast.success("Note deleted");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to delete note");
     }
   };
 
   const handleExport = async (type) => {
+    const exporters = {
+      pdf: exportPDF,
+      docx: exportDOCX,
+      txt: exportTXT,
+      markdown: exportMarkdown,
+    };
     try {
-      switch (type) {
-        case "pdf":
-          exportPDF(note);
-          break;
-        case "docx":
-          await exportDOCX(note);
-          break;
-        case "txt":
-          exportTXT(note);
-          break;
-        case "markdown":
-          exportMarkdown(note);
-          break;
-        default:
-          return;
-      }
-      setShowExport(false);
-      toast.success("Note exported successfully!");
+      await exporters[type](note);
+      setMenu(null);
+      toast.success("Note exported");
     } catch (error) {
       console.error("Export error:", error);
       toast.error("Unable to export note");
     }
   };
 
-  const divider = isDark ? "border-white/5" : "border-zinc-100";
+  const item = `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition ${
+    isDark
+      ? "text-zinc-200 hover:bg-white/10"
+      : "text-zinc-700 hover:bg-zinc-100"
+  }`;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+    <motion.article
+      tabIndex={0}
+      aria-label={`Open note: ${note.title || "Untitled note"}`}
+      onClick={(event) => {
+        if (event.target.closest("button, a, [role='menu']")) return;
+        onOpen?.();
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          (event.key === "Enter" || event.key === " ")
+        ) {
+          event.preventDefault();
+          onOpen?.();
+        }
+      }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      whileHover={{ y: -3 }}
-      transition={{ duration: 0.25 }}
-      className={`relative flex h-full w-full flex-col rounded-2xl border p-5 transition-[border-color,box-shadow] duration-200 ${
-        showExport ? "z-20" : "z-0"
+      style={{ "--glow": `${barColor}55` }}
+      className={`relative flex aspect-square min-h-0 w-full max-w-xs cursor-pointer flex-col self-start rounded-3xl border px-5 pb-3 pt-6 transition duration-300 hover:-translate-y-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 ${
+        menu ? "z-20" : "z-0"
       } ${
         isDark
-          ? "border-white/5 bg-slate-900 hover:border-white/15"
-          : "border-zinc-200 bg-white hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/5"
+          ? "border-white/10 bg-gradient-to-b from-zinc-800 to-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_32px_-12px_rgba(0,0,0,0.9),0_8px_28px_-14px_var(--glow)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_28px_48px_-16px_rgba(0,0,0,0.95),0_16px_40px_-12px_var(--glow)]"
+          : "border-zinc-200 bg-white shadow-[0_2px_4px_rgba(24,24,27,0.06),0_14px_30px_-12px_rgba(24,24,27,0.18),0_8px_28px_-14px_var(--glow)] hover:shadow-[0_4px_8px_rgba(24,24,27,0.08),0_28px_48px_-16px_rgba(24,24,27,0.25),0_16px_40px_-12px_var(--glow)]"
       }`}
     >
-      {/* CONTENT (unchanged) */}
-      <h3
-        className={`text-lg font-semibold leading-snug tracking-tight ${
-          isDark ? "text-zinc-100" : "text-zinc-900"
-        }`}
-      >
-        {note.title}
-      </h3>
-
-      <p
-        className={`mt-2 line-clamp-4 text-[15px] leading-relaxed ${
-          isDark ? "text-zinc-400" : "text-zinc-600"
-        }`}
-      >
-        {note.content}
-      </p>
-
-      {note.tags && note.tags.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {note.tags.map((tag, index) => (
-            <span
-              key={index}
-              className={`rounded-md px-2 py-0.5 text-xs font-medium ${
-                isDark
-                  ? "bg-indigo-500/15 text-indigo-300"
-                  : "bg-indigo-50 text-indigo-600"
-              }`}
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* SECTION 2: ACTIONS */}
       <div
-        className={`mt-auto flex items-center gap-1 border-t pt-4 ${divider} mt-5`}
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-px overflow-hidden rounded-3xl"
       >
-        <button
-          onClick={modal}
-          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition active:scale-95 ${
-            isDark
-              ? "text-zinc-300 hover:bg-white/5 hover:text-white"
-              : "text-zinc-600 hover:bg-indigo-50 hover:text-indigo-600"
+        <div className="h-2.5 w-full" style={{ backgroundColor: barColor }} />
+      </div>
+
+      {/* Content: clipped so the card stays square */}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <h3
+          className="line-clamp-2 break-words text-xl font-medium leading-snug tracking-tight"
+          style={{ color: barColor }}
+        >
+          {note.title}
+        </h3>
+
+        <div
+          className={`note-rich-content mt-2 line-clamp-4 break-words text-sm font-light leading-relaxed ${
+            isDark ? "text-zinc-300" : "text-zinc-600"
+          }`}
+          dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(note.content || "") }}
+        />
+
+        {note.tags?.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-500">
+            {note.tags.map((tag, index) => (
+              <span key={index}>#{tag}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-auto pt-6">
+        <div
+          className={`flex items-center justify-between border-t pt-3 ${
+            isDark ? "border-white/10" : "border-zinc-200"
           }`}
         >
-          <Pencil size={14} /> Edit
-        </button>
-
-        {/* Export: icon only, menu opens to the right */}
-        <div ref={exportRef} className="relative">
-          <button
-            onClick={() => setShowExport((s) => !s)}
-            aria-label="Export note"
-            title="Export"
-            aria-haspopup="menu"
-            aria-expanded={showExport}
-            className={`flex items-center rounded-lg p-2 transition active:scale-95 ${
-              showExport
-                ? isDark
-                  ? "bg-white/10 text-white"
-                  : "bg-indigo-50 text-indigo-600"
-                : isDark
-                  ? "text-zinc-300 hover:bg-white/5 hover:text-white"
-                  : "text-zinc-600 hover:bg-indigo-50 hover:text-indigo-600"
-            }`}
+          <time
+            dateTime={stamp}
+            title={new Date(stamp).toLocaleString()}
+            className="text-sm font-light text-zinc-500"
           >
-            <Download size={15} />
-          </button>
+            {timeAgo(stamp)}
+          </time>
 
-          <AnimatePresence>
-            {showExport && (
-              <motion.div
-                role="menu"
-                initial={{ opacity: 0, x: -6, scale: 0.96 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -4, scale: 0.97 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-                className={`absolute bottom-0 left-full z-30 ml-2 w-40 origin-bottom-left rounded-xl border p-1 shadow-xl backdrop-blur-xl ${
-                  isDark
-                    ? "border-white/10 bg-slate-950/95 shadow-black/50"
-                    : "border-zinc-200 bg-white/95 shadow-zinc-900/10"
-                }`}
-              >
-                {EXPORT_OPTIONS.map(({ type, label, icon: Icon, chip }) => (
-                  <button
-                    key={type}
-                    role="menuitem"
-                    onClick={() => handleExport(type)}
-                    className={`group/item flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium transition active:scale-[0.98] ${
-                      isDark
-                        ? "text-zinc-200 hover:bg-white/5"
-                        : "text-zinc-800 hover:bg-zinc-100"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-transform duration-200 group-hover/item:scale-110 ${chip}`}
-                    >
-                      <Icon size={13} />
-                    </span>
-                    {label}
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenu((m) => (m ? null : "main"))}
+              aria-label="Note actions"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(menu)}
+              className={`-mr-2 rounded-full p-2 transition ${
+                isDark
+                  ? "text-zinc-400 hover:bg-white/10 hover:text-white"
+                  : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              }`}
+            >
+              <MoreVertical size={18} />
+            </button>
+
+            <AnimatePresence>
+              {menu && (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.12 }}
+                  className={`absolute bottom-full right-0 z-30 mb-2 w-44 origin-bottom-right rounded-xl border p-1 shadow-xl ${
+                    isDark
+                      ? "border-white/10 bg-zinc-900"
+                      : "border-zinc-200 bg-white"
+                  }`}
+                >
+                  {menu === "main" ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={item}
+                        onClick={() => {
+                          setMenu(null);
+                          modal();
+                        }}
+                      >
+                        <Pencil size={15} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={item}
+                        onClick={() => setMenu("export")}
+                      >
+                        <Download size={15} /> Export
+                        <ChevronRight size={15} className="ml-auto" />
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`${item} !text-red-500`}
+                        onClick={handleDelete}
+                      >
+                        <Trash2 size={15} /> Delete
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={item}
+                        onClick={() => setMenu("main")}
+                      >
+                        <ChevronLeft size={15} /> Back
+                      </button>
+                      {EXPORT_OPTIONS.map(
+                        ({ type, label, icon: Icon, tint }) => (
+                          <button
+                            key={type}
+                            type="button"
+                            role="menuitem"
+                            className={item}
+                            onClick={() => handleExport(type)}
+                          >
+                            <Icon size={15} className={tint} /> {label}
+                          </button>
+                        ),
+                      )}
+                    </>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
-
-        <button
-          onClick={handleDelete}
-          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-500 transition hover:bg-red-500/10 active:scale-95"
-        >
-          <Trash2 size={14} /> Delete
-        </button>
       </div>
-
-      {/* FOOTER: time */}
-      <div
-        className={`mt-3 flex items-center gap-1.5 border-t pt-3 text-xs text-zinc-500 ${divider}`}
-      >
-        <Clock size={12} className="shrink-0" />
-        <span>
-          {isUpdated ? "Edited" : "Created"} {date}
-          <span className="mx-1.5 text-zinc-400">·</span>
-          <span className="text-zinc-400">{time}</span>
-        </span>
-      </div>
-    </motion.div>
+    </motion.article>
   );
 }

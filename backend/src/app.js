@@ -10,11 +10,25 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+const allowedOrigins = new Set(
+  [process.env.CLIENT_URL, "http://localhost:5173", "http://localhost:8080"]
+    .filter(Boolean)
+    .map((origin) => origin.replace(/\/$/, "")),
+);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:8080",
+    origin(origin, callback) {
+      // Requests without an Origin header (for example, health checks) are allowed.
+      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
   }),
 );
 
