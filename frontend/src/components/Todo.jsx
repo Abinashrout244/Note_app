@@ -16,7 +16,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { ThemeContext } from "../utils/ThemeContext";
-import Navbar from "../components/Navbar";
 
 /* ---------- constants ---------- */
 
@@ -49,20 +48,20 @@ const ORDER = ["high", "medium", "low"];
 
 const COLORS = {
   indigo: {
-    active: "bg-indigo-500/10 text-indigo-500",
-    badge: "bg-indigo-500/10 text-indigo-500",
+    active: "bg-indigo-500/15 text-indigo-500",
+    badge: "bg-indigo-500/15 text-indigo-500",
   },
   rose: {
-    active: "bg-rose-500/10 text-rose-500",
-    badge: "bg-rose-500/10 text-rose-500",
+    active: "bg-rose-500/15 text-rose-500",
+    badge: "bg-rose-500/15 text-rose-500",
   },
   sky: {
-    active: "bg-sky-500/10 text-sky-500",
-    badge: "bg-sky-500/10 text-sky-500",
+    active: "bg-sky-500/15 text-sky-500",
+    badge: "bg-sky-500/15 text-sky-500",
   },
   emerald: {
-    active: "bg-emerald-500/10 text-emerald-500",
-    badge: "bg-emerald-500/10 text-emerald-500",
+    active: "bg-emerald-500/15 text-emerald-500",
+    badge: "bg-emerald-500/15 text-emerald-500",
   },
 };
 
@@ -129,15 +128,20 @@ const dueInfo = (due) => {
 };
 
 const T = (isDark) => ({
-  page: isDark ? "bg-slate-950" : "bg-zinc-50/80",
-  panel: isDark ? "bg-slate-900 border-white/5" : "bg-white border-zinc-200/80",
-  line: isDark ? "border-white/5" : "border-zinc-200/80",
+  page: isDark ? "bg-[#0B0B0B]" : "bg-[#F8F7FC]",
+  panel: isDark
+    ? "bg-[#0B0B0B] border-white/[0.07]"
+    : "bg-white border-zinc-200/80",
+  card: isDark
+    ? "bg-white/[0.02] border-white/[0.07]"
+    : "bg-white border-zinc-200/80",
+  line: isDark ? "border-white/[0.07]" : "border-zinc-200/80",
   title: isDark ? "text-zinc-100" : "text-zinc-900",
   muted: isDark ? "text-zinc-400" : "text-zinc-500",
-  hover: isDark ? "hover:bg-white/5" : "hover:bg-zinc-100",
+  hover: isDark ? "hover:bg-white/[0.04]" : "hover:bg-zinc-100/80",
   field: isDark
-    ? "bg-white/5 text-zinc-100 placeholder:text-zinc-500"
-    : "bg-zinc-100/90 text-zinc-900 placeholder:text-zinc-400",
+    ? "bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500"
+    : "bg-zinc-100/80 text-zinc-900 placeholder:text-zinc-400",
 });
 
 /* ---------- small pieces ---------- */
@@ -148,13 +152,15 @@ function NavItem({ icon: Icon, label, count, active, color, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.98] ${
+      className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.98] ${
         active ? COLORS[color].active : `${c.muted} ${c.hover}`
       }`}
     >
-      <Icon size={17} />
+      <Icon size={16} className="shrink-0" />
       <span className="flex-1 truncate text-left">{label}</span>
-      {count > 0 && <span className="text-xs opacity-70">{count}</span>}
+      {count > 0 && (
+        <span className="text-xs tabular-nums opacity-70">{count}</span>
+      )}
     </button>
   );
 }
@@ -176,13 +182,13 @@ function TaskRow({ task, selected, onSelect, onToggle, onCycle }) {
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.2 }}
       onClick={onSelect}
-      className={`group relative flex cursor-pointer items-center gap-3.5 overflow-hidden rounded-xl border py-3.5 pl-5 pr-3.5 shadow-sm transition-all ${
+      className={`group relative flex cursor-pointer items-center gap-3.5 overflow-hidden rounded-xl border py-3 pl-5 pr-3.5 shadow-sm transition-all ${
         selected
           ? isDark
-            ? "border-indigo-400/50 bg-slate-800/90 shadow-indigo-950/30"
-            : "border-indigo-400 bg-indigo-50/60 shadow-indigo-500/5"
+            ? "border-indigo-400/50 bg-indigo-500/10"
+            : "border-indigo-400 bg-indigo-50/70"
           : isDark
-            ? "border-white/5 bg-slate-900/90 hover:border-white/15 hover:bg-slate-900"
+            ? "border-white/[0.07] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.04]"
             : "border-zinc-200/80 bg-white hover:border-indigo-300/80 hover:shadow"
       }`}
     >
@@ -222,7 +228,7 @@ function TaskRow({ task, selected, onSelect, onToggle, onCycle }) {
 
       <div className="min-w-0 flex-1">
         <p
-          className={`truncate text-[15px] font-medium ${
+          className={`truncate text-sm font-medium ${
             task.done ? `line-through ${c.muted}` : c.title
           }`}
         >
@@ -297,7 +303,7 @@ function DetailPanel({ task, onChange, onClose, onDelete }) {
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: 40 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
-        className={`fixed inset-y-0 right-0 top-16 z-40 flex w-full max-w-sm flex-col border-l lg:static lg:top-0 lg:z-auto lg:w-96 lg:max-w-none lg:shrink-0 ${c.panel}`}
+        className={`fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shrink-0 xl:w-96 ${c.panel}`}
       >
         <div
           className={`flex items-center justify-between border-b px-5 py-3.5 ${c.line}`}
@@ -316,23 +322,23 @@ function DetailPanel({ task, onChange, onClose, onDelete }) {
           <input
             value={task.text}
             onChange={(e) => onChange({ text: e.target.value })}
-            className={`w-full bg-transparent text-xl font-semibold tracking-tight outline-none ${c.title}`}
+            className={`w-full bg-transparent text-lg font-semibold tracking-tight outline-none ${c.title}`}
           />
 
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => onChange({ done: !task.done })}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-95 ${
-                task.done ? "bg-indigo-500 text-white" : `${c.field} ${c.hover}`
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
+                task.done ? "bg-indigo-600 text-white" : `${c.field} ${c.hover}`
               }`}
             >
               <Check size={14} /> {task.done ? "Completed" : "Mark complete"}
             </button>
             <button
               onClick={() => onChange({ myDay: !task.myDay })}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-95 ${
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
                 task.myDay
-                  ? "bg-indigo-500/10 text-indigo-500"
+                  ? "bg-indigo-500/15 text-indigo-500"
                   : `${c.field} ${c.hover}`
               }`}
             >
@@ -343,7 +349,7 @@ function DetailPanel({ task, onChange, onClose, onDelete }) {
           <div>
             <p className={label}>Priority</p>
             <div
-              className={`flex rounded-xl p-1 ${isDark ? "bg-white/5" : "bg-zinc-100"}`}
+              className={`flex rounded-xl p-1 ${isDark ? "bg-white/[0.04]" : "bg-zinc-100"}`}
             >
               {ORDER.map((k) => (
                 <button
@@ -392,6 +398,7 @@ function DetailPanel({ task, onChange, onClose, onDelete }) {
               Steps
               {steps.length > 0 && (
                 <span className="tracking-normal">
+                  {" "}
                   · {steps.filter((s) => s.done).length}/{steps.length}
                 </span>
               )}
@@ -560,6 +567,9 @@ export default function Todo() {
 
   const total = inView.length;
   const pct = total ? Math.round((done.length / total) * 100) : 0;
+  const overallPct = tasks.length
+    ? Math.round((tasks.filter((t) => t.done).length / tasks.length) * 100)
+    : 0;
   const overdue = active.filter((t) => dueInfo(t.due)?.late).length;
   const highLeft = active.filter((t) => t.priority === "high").length;
 
@@ -623,335 +633,336 @@ export default function Todo() {
       : "Nothing here yet. Add a task above.";
 
   return (
-    <div className={`flex h-screen flex-col overflow-hidden pt-16 ${c.page}`}>
-      <Navbar />
+    <div
+      className={`flex h-[calc(100vh-4rem)] w-full overflow-hidden ${c.page}`}
+    >
+      {/* MOBILE DRAWER BACKDROP */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+        />
+      )}
 
-      <div className="flex min-h-0 flex-1">
-        {/* SIDEBAR */}
-        {menuOpen && (
-          <div
+      {/* TASKS SUB-SIDEBAR */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r p-3 transition-transform duration-200 md:static md:z-auto md:translate-x-0 ${c.panel} ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="mb-2 flex items-center justify-between px-2 md:hidden">
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Views
+          </span>
+          <button
             onClick={() => setMenuOpen(false)}
-            className="fixed inset-0 z-30 bg-black/40 md:hidden"
-          />
-        )}
-        <aside
-          className={`fixed inset-y-0 left-0 top-16 z-40 flex w-64 shrink-0 flex-col border-r px-3 py-4 transition-transform duration-200 md:static md:top-0 md:z-auto md:translate-x-0 ${c.panel} ${
-            menuOpen ? "translate-x-0" : "-translate-x-full"
+            aria-label="Close views"
+            className={`rounded-lg p-1 ${c.muted} ${c.hover}`}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1">
+          {SMART.map((v) => (
+            <NavItem
+              key={v.id}
+              icon={v.icon}
+              label={v.label}
+              color={v.color}
+              count={countFor(v.test)}
+              active={view === v.id}
+              onClick={() => pickView(v.id)}
+            />
+          ))}
+        </nav>
+
+        <div
+          className={`mt-3 rounded-2xl bg-gradient-to-br p-4 text-white ${
+            isDark
+              ? "from-indigo-950 to-violet-950"
+              : "from-indigo-600 to-violet-600"
           }`}
         >
-          <nav className="flex-1 space-y-0.5">
-            {SMART.map((v) => (
-              <NavItem
-                key={v.id}
-                icon={v.icon}
-                label={v.label}
-                color={v.color}
-                count={countFor(v.test)}
-                active={view === v.id}
-                onClick={() => pickView(v.id)}
-              />
-            ))}
-          </nav>
+          <p className="text-xs font-medium text-white/75">Overall progress</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{overallPct}%</p>
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+            <motion.div
+              className="h-full rounded-full bg-white"
+              initial={{ width: 0 }}
+              animate={{ width: `${overallPct}%` }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+            />
+          </div>
+        </div>
+      </aside>
 
-          <div
-            className={`mt-3 rounded-2xl bg-gradient-to-br p-4 text-white ${
-              isDark
-                ? "from-indigo-950 to-violet-950"
-                : "from-indigo-600 to-violet-600"
-            }`}
+      {/* MAIN */}
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6">
+          {/* COMPACT VIEW HEADER */}
+          <motion.div
+            key={view}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex flex-wrap items-center justify-between gap-4"
           >
-            <p className="text-xs font-medium text-white/70">
-              Overall progress
-            </p>
-            <p className="mt-1 text-2xl font-semibold">
-              {tasks.length
-                ? Math.round(
-                    (tasks.filter((t) => t.done).length / tasks.length) * 100,
-                  )
-                : 0}
-              %
-            </p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
-              <motion.div
-                className="h-full rounded-full bg-white"
-                initial={{ width: 0 }}
-                animate={{
-                  width: `${
-                    tasks.length
-                      ? (tasks.filter((t) => t.done).length / tasks.length) *
-                        100
-                      : 0
-                  }%`,
-                }}
-                transition={{ duration: 0.6, ease: "easeOut" }}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open views"
+                className={`rounded-lg border p-2 md:hidden ${c.card} ${c.muted} ${c.hover}`}
+              >
+                <Menu size={17} />
+              </button>
+              <span
+                className={`flex h-10 w-10 items-center justify-center rounded-xl ${COLORS[meta.color].badge}`}
+              >
+                <meta.icon size={20} />
+              </span>
+              <div>
+                <h1
+                  className={`text-xl font-bold tracking-tight sm:text-2xl ${c.title}`}
+                >
+                  {meta.label}
+                </h1>
+                <p className={`text-xs ${c.muted}`}>
+                  {total === 0
+                    ? "A clean slate."
+                    : `${active.length} to do · ${done.length} done`}
+                  {highLeft > 0 && ` · ${highLeft} high priority`}
+                  {overdue > 0 && ` · ${overdue} overdue`}
+                </p>
+              </div>
+            </div>
+
+            {total > 0 && (
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`h-2 w-24 overflow-hidden rounded-full ${
+                    isDark ? "bg-white/10" : "bg-zinc-200"
+                  }`}
+                >
+                  <motion.div
+                    className="h-full rounded-full bg-indigo-600"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 0.4, ease: "easeOut" }}
+                  />
+                </div>
+                <span
+                  className={`text-xs font-semibold tabular-nums ${c.muted}`}
+                >
+                  {pct}%
+                </span>
+              </div>
+            )}
+          </motion.div>
+
+          {/* COMPOSER */}
+          <div
+            className={`rounded-2xl border p-4 shadow-sm transition-shadow focus-within:border-indigo-500/40 focus-within:shadow-md ${c.card}`}
+          >
+            <div className="flex items-center gap-3">
+              <Plus size={18} className="shrink-0 text-indigo-500" />
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addTask()}
+                placeholder={`Add a task to ${meta.label}...`}
+                className={`w-full bg-transparent text-sm outline-none sm:text-[15px] ${
+                  isDark
+                    ? "text-zinc-100 placeholder:text-zinc-500"
+                    : "text-zinc-900 placeholder:text-zinc-400"
+                }`}
               />
             </div>
-          </div>
-        </aside>
 
-        {/* MAIN */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-5 px-5 pb-16 pt-7">
-            {/* COMPACT VIEW HEADER */}
-            <motion.div
-              key={view}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="flex flex-wrap items-center justify-between gap-4"
+            <div
+              className={`mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3 ${c.line}`}
             >
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setMenuOpen(true)}
-                  aria-label="Open menu"
-                  className={`rounded-lg p-2 md:hidden ${c.muted} ${c.hover}`}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Priority Selector */}
+                <div
+                  className={`flex rounded-lg p-0.5 ${isDark ? "bg-white/[0.04]" : "bg-zinc-100"}`}
                 >
-                  <Menu size={18} />
-                </button>
-                <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${COLORS[meta.color].badge}`}
-                >
-                  <meta.icon size={20} />
-                </span>
-                <div>
-                  <h1
-                    className={`text-xl font-semibold tracking-tight sm:text-2xl ${c.title}`}
-                  >
-                    {meta.label}
-                  </h1>
-                  <p className={`text-xs ${c.muted}`}>
-                    {total === 0
-                      ? "A clean slate."
-                      : `${active.length} to do · ${done.length} done`}
-                    {highLeft > 0 && ` · ${highLeft} high priority`}
-                    {overdue > 0 && ` · ${overdue} overdue`}
-                  </p>
+                  {ORDER.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setPriority(k)}
+                      className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        priority === k ? PRIORITY[k].active : c.muted
+                      }`}
+                    >
+                      <Flag size={11} /> {PRIORITY[k].label}
+                    </button>
+                  ))}
                 </div>
-              </div>
 
-              {total > 0 && (
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`h-2 w-24 overflow-hidden rounded-full ${
-                      isDark ? "bg-white/10" : "bg-zinc-200"
+                {/* Date Picker */}
+                <div className="flex items-center gap-1">
+                  <label
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                      due
+                        ? "bg-sky-500/15 text-sky-500"
+                        : isDark
+                          ? "bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"
+                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                     }`}
                   >
-                    <motion.div
-                      className="h-full rounded-full bg-indigo-500"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 0.4, ease: "easeOut" }}
-                    />
-                  </div>
-                  <span className={`text-xs font-semibold ${c.muted}`}>
-                    {pct}%
-                  </span>
-                </div>
-              )}
-            </motion.div>
-
-            {/* COMPOSER */}
-            <div
-              className={`rounded-2xl border p-4 shadow-sm transition-shadow focus-within:shadow-md ${c.panel} ${
-                isDark ? "shadow-black/20" : "shadow-zinc-900/5"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Plus size={18} className="shrink-0 text-indigo-500" />
-                <input
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && addTask()}
-                  placeholder={`Add a task to ${meta.label}...`}
-                  className={`w-full bg-transparent text-[15px] outline-none ${
-                    isDark
-                      ? "text-zinc-100 placeholder:text-zinc-500"
-                      : "text-zinc-900 placeholder:text-zinc-400"
-                  }`}
-                />
-              </div>
-
-              <div
-                className={`mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3 ${c.line}`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Priority Selector */}
-                  <div
-                    className={`flex rounded-lg p-0.5 ${isDark ? "bg-white/5" : "bg-zinc-100"}`}
-                  >
-                    {ORDER.map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => setPriority(k)}
-                        className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                          priority === k ? PRIORITY[k].active : c.muted
-                        }`}
-                      >
-                        <Flag size={11} /> {PRIORITY[k].label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Date Picker */}
-                  <div className="flex items-center gap-1">
-                    <label
-                      className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                        due
-                          ? "bg-sky-500/15 text-sky-500"
-                          : isDark
-                            ? "bg-white/5 text-zinc-300 hover:bg-white/10"
-                            : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                    <CalendarDays size={13} />
+                    <input
+                      type="date"
+                      value={due}
+                      onChange={(e) => setDue(e.target.value)}
+                      className={`bg-transparent outline-none ${
+                        isDark ? "[color-scheme:dark]" : ""
                       }`}
-                    >
-                      <CalendarDays size={13} />
-                      <input
-                        type="date"
-                        value={due}
-                        onChange={(e) => setDue(e.target.value)}
-                        className={`bg-transparent outline-none ${
-                          isDark ? "[color-scheme:dark]" : ""
-                        }`}
-                      />
-                    </label>
-                    {due && (
-                      <button
-                        type="button"
-                        onClick={() => setDue("")}
-                        aria-label="Clear due date"
-                        className={`rounded-lg p-1.5 transition ${c.muted} ${c.hover}`}
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* My Day Toggle */}
-                  {view !== "myday" && (
+                    />
+                  </label>
+                  {due && (
                     <button
                       type="button"
-                      onClick={() => setComposerMyDay((v) => !v)}
-                      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                        composerMyDay
-                          ? "bg-indigo-500/15 text-indigo-500"
-                          : `${c.field} ${c.hover}`
-                      }`}
+                      onClick={() => setDue("")}
+                      aria-label="Clear due date"
+                      className={`rounded-lg p-1.5 transition ${c.muted} ${c.hover}`}
                     >
-                      <Sun size={12} /> My Day
+                      <X size={13} />
                     </button>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={addTask}
-                  disabled={!text.trim()}
-                  className="rounded-xl bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Add task
-                </button>
-              </div>
-            </div>
-
-            {/* LIST */}
-            {total === 0 ? (
-              <div
-                className={`flex flex-col items-center rounded-2xl border border-dashed py-14 ${
-                  isDark ? "border-white/10" : "border-zinc-300"
-                }`}
-              >
-                <meta.icon size={28} className="text-indigo-500" />
-                <p className={`mt-3 text-sm font-medium ${c.title}`}>
-                  {meta.label}
-                </p>
-                <p className={`text-sm ${c.muted}`}>{emptyText}</p>
-              </div>
-            ) : (
-              <>
-                <ul className="space-y-2">
-                  <AnimatePresence initial={false}>
-                    {active.map((t) => (
-                      <TaskRow
-                        key={t.id}
-                        task={t}
-                        selected={selectedId === t.id}
-                        onSelect={() => setSelectedId(t.id)}
-                        onToggle={() => update(t.id, { done: !t.done })}
-                        onCycle={() => cyclePriority(t)}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </ul>
-
-                {done.length > 0 && (
-                  <div>
-                    <div className="mb-2 mt-5 flex items-center justify-between">
-                      <button
-                        onClick={() => setShowDone((s) => !s)}
-                        className={`flex items-center gap-1.5 text-sm font-medium ${c.muted}`}
-                      >
-                        <ChevronDown
-                          size={15}
-                          className={`transition-transform duration-200 ${
-                            showDone ? "" : "-rotate-90"
-                          }`}
-                        />
-                        Completed
-                        <span className="text-xs opacity-60">
-                          {done.length}
-                        </span>
-                      </button>
-                      <button
-                        onClick={clearDone}
-                        className={`text-sm font-medium transition hover:text-red-500 ${c.muted}`}
-                      >
-                        Clear completed
-                      </button>
-                    </div>
-
-                    <AnimatePresence initial={false}>
-                      {showDone && (
-                        <motion.ul
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className="space-y-2 overflow-hidden"
-                        >
-                          <AnimatePresence initial={false}>
-                            {done.map((t) => (
-                              <TaskRow
-                                key={t.id}
-                                task={t}
-                                selected={selectedId === t.id}
-                                onSelect={() => setSelectedId(t.id)}
-                                onToggle={() => update(t.id, { done: !t.done })}
-                                onCycle={() => cyclePriority(t)}
-                              />
-                            ))}
-                          </AnimatePresence>
-                        </motion.ul>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                {/* My Day Toggle */}
+                {view !== "myday" && (
+                  <button
+                    type="button"
+                    onClick={() => setComposerMyDay((v) => !v)}
+                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                      composerMyDay
+                        ? "bg-indigo-500/15 text-indigo-500"
+                        : `${c.field} ${c.hover}`
+                    }`}
+                  >
+                    <Sun size={12} /> My Day
+                  </button>
                 )}
-              </>
-            )}
-          </div>
-        </main>
+              </div>
 
-        {/* DETAILS */}
-        <AnimatePresence>
-          {selected && (
-            <DetailPanel
-              key="detail"
-              task={selected}
-              onChange={(patch) => update(selected.id, patch)}
-              onClose={() => setSelectedId(null)}
-              onDelete={() => removeTask(selected.id)}
-            />
+              <button
+                type="button"
+                onClick={addTask}
+                disabled={!text.trim()}
+                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Add task
+              </button>
+            </div>
+          </div>
+
+          {/* LIST */}
+          {total === 0 ? (
+            <div
+              className={`flex flex-col items-center rounded-2xl border border-dashed py-14 ${
+                isDark
+                  ? "border-white/10 bg-white/[0.01]"
+                  : "border-zinc-300 bg-white/60"
+              }`}
+            >
+              <span
+                className={`mb-3 grid h-11 w-11 place-items-center rounded-xl ${COLORS[meta.color].badge}`}
+              >
+                <meta.icon size={22} />
+              </span>
+              <p className={`text-sm font-semibold ${c.title}`}>{meta.label}</p>
+              <p className={`mt-1 text-xs ${c.muted}`}>{emptyText}</p>
+            </div>
+          ) : (
+            <>
+              <ul className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {active.map((t) => (
+                    <TaskRow
+                      key={t.id}
+                      task={t}
+                      selected={selectedId === t.id}
+                      onSelect={() => setSelectedId(t.id)}
+                      onToggle={() => update(t.id, { done: !t.done })}
+                      onCycle={() => cyclePriority(t)}
+                    />
+                  ))}
+                </AnimatePresence>
+              </ul>
+
+              {done.length > 0 && (
+                <div>
+                  <div className="mb-2 mt-5 flex items-center justify-between">
+                    <button
+                      onClick={() => setShowDone((s) => !s)}
+                      className={`flex items-center gap-1.5 text-sm font-medium ${c.muted}`}
+                    >
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-200 ${
+                          showDone ? "" : "-rotate-90"
+                        }`}
+                      />
+                      Completed
+                      <span className="text-xs tabular-nums opacity-60">
+                        {done.length}
+                      </span>
+                    </button>
+                    <button
+                      onClick={clearDone}
+                      className={`text-xs font-medium transition hover:text-red-500 ${c.muted}`}
+                    >
+                      Clear completed
+                    </button>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {showDone && (
+                      <motion.ul
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="space-y-2 overflow-hidden"
+                      >
+                        <AnimatePresence initial={false}>
+                          {done.map((t) => (
+                            <TaskRow
+                              key={t.id}
+                              task={t}
+                              selected={selectedId === t.id}
+                              onSelect={() => setSelectedId(t.id)}
+                              onToggle={() => update(t.id, { done: !t.done })}
+                              onCycle={() => cyclePriority(t)}
+                            />
+                          ))}
+                        </AnimatePresence>
+                      </motion.ul>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </>
           )}
-        </AnimatePresence>
-      </div>
+        </div>
+      </main>
+
+      {/* DETAILS */}
+      <AnimatePresence>
+        {selected && (
+          <DetailPanel
+            key="detail"
+            task={selected}
+            onChange={(patch) => update(selected.id, patch)}
+            onClose={() => setSelectedId(null)}
+            onDelete={() => removeTask(selected.id)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
