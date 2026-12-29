@@ -18,6 +18,7 @@ import ChangePassword from "./components/ChangePassword";
 import Todo from "./components/Todo";
 import Dashboard from "./components/Dashboard";
 import RichTextGuide from "./components/RichTextGuide";
+import HelpSupport from "./components/HelpSupport";
 
 function App() {
   return (
@@ -48,6 +49,7 @@ function App() {
               <Route path="profile" element={<ProfileEdit />} />
               <Route path="change-password" element={<ChangePassword />} />
               <Route path="writing" element={<RichTextGuide />} />
+              <Route path="help" element={<HelpSupport />} />
             </Route>
 
             <Route path="*" element={<Error />} />
