@@ -5,6 +5,7 @@ import { MessageSquare, ArrowLeft } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { addMessage, updateMessage, setActiveUser } from "../utils/ChatSlice";
 import { ThemeContext } from "../utils/ThemeContext";
+import { BotMessage } from "./CodeBlock";
 const getUserChatKey = (user) => {
   if (!user) return "guest";
   return user._id || user.id || user.emailId || "guest";
@@ -285,21 +286,12 @@ export default function ChatBot() {
                   {msg.text}
                 </div>
               ) : (
-                <div className="max-w-2xl flex-1 space-y-1.5 pt-0.5">
-                  <div
-                    className={`whitespace-pre-wrap text-[15px] leading-relaxed ${
-                      isDark ? "text-zinc-200" : "text-zinc-700"
-                    }`}
-                  >
-                    {msg.text ||
-                      (msg.streaming && (
-                        <span className="inline-flex items-center gap-1 py-1">
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500 [animation-delay:-0.3s]" />
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500 [animation-delay:-0.15s]" />
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500" />
-                        </span>
-                      ))}
-                  </div>
+                <div className="min-w-0 max-w-2xl flex-1 pt-0.5">
+                  <BotMessage
+                    text={msg.text}
+                    streaming={msg.streaming}
+                    isDark={isDark}
+                  />
                 </div>
               )}
             </div>
