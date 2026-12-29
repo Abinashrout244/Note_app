@@ -13,8 +13,8 @@ export default function Auth() {
   const [isSignup, setIsSignup] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setlastName] = useState("");
-  const [emailId, setEmailId] = useState("");
-  const [password, setPassword] = useState("");
+  const [emailId, setEmailId] = useState("abinash.test@gmail.com");
+  const [password, setPassword] = useState("Abhi@123456");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
 

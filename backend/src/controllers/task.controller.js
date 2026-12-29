@@ -54,32 +54,72 @@ const getAllTask = async (req, res) => {
   }
 };
 
+// very important
 const editTask = async (req, res) => {
   try {
     const taskid = req.params.taskid;
+
     if (!mongoose.Types.ObjectId.isValid(taskid)) {
-      return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Task ID",
+      });
     }
 
-    const updatedTask = await Task.findByIdAndUpdate(
+    const allowedFields = [
+      "text",
+      "priority",
+      "due",
+      "myDay",
+      "notes",
+      "steps",
+      "done",
+    ];
+
+    const updates = {};
+
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    });
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid fields provided for update",
+      });
+    }
+
+    const updatedTask = await Task.findOneAndUpdate(
       {
         _id: taskid,
         userId: req.getUser._id,
       },
-      req.body,
+      { $set: updates },
       {
-        returnDocument: "after",
+        new: true,
         runValidators: true,
       },
     );
 
     if (!updatedTask) {
-      return res.status(400).json({ message: "Note Not Found" });
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
     }
 
-    res.status(200).json({ success: true, data: updatedTask });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
+    return res.status(200).json({
+      success: true,
+      message: "Task updated successfully",
+      data: updatedTask,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -117,7 +157,7 @@ const toogleTask = async (req, res) => {
       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
     }
 
-    const task = await Task.findById({
+    const task = await Task.findOne({
       _id: taskId,
       userId: req.getUser._id,
     });
@@ -130,44 +170,13 @@ const toogleTask = async (req, res) => {
     }
 
     task.done = !task.done;
-    task.save();
+    await task.save();
 
     res.status(200).json({ success: true, data: task });
   } catch (e) {
     res.status(500).json({ sucess: false, message: e.message });
   }
 };
-
-const updateTaskPriority = async (req, res) => {
-  try {
-    const { priority } = req.body;
-    const taskId = req.params.taskid;
-
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
-      return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
-    }
-
-    const task = await Task.findById({
-      _id: taskId,
-      userId: req.getUser._id,
-    });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
-
-    task.priority = priority;
-    await task.save();
-
-    res.status(200).json({ sucess: true, data: task });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
-
 const toogleMyday = async (req, res) => {
   try {
     const taskId = req.params.taskid;
@@ -176,7 +185,7 @@ const toogleMyday = async (req, res) => {
       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
     }
 
-    const task = await Task.findById({
+    const task = await Task.findOne({
       _id: taskId,
       userId: req.getUser._id,
     });
@@ -189,7 +198,7 @@ const toogleMyday = async (req, res) => {
     }
 
     task.myDay = !task.myDay;
-    task.save();
+    await task.save();
 
     res.status(200).json({ success: true, data: task });
   } catch (e) {
@@ -197,192 +206,222 @@ const toogleMyday = async (req, res) => {
   }
 };
 
-const updateDuedate = async (req, res) => {
-  try {
-    const { due } = req.body;
-    const taskId = req.params.taskid;
+// const updateTaskPriority = async (req, res) => {
+//   try {
+//     const { priority } = req.body;
+//     const taskId = req.params.taskid;
 
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
-      return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
-    }
+//     if (!mongoose.Types.ObjectId.isValid(taskId)) {
+//       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
+//     }
 
-    const task = await Task.findById({
-      _id: taskId,
-      userId: req.getUser._id,
-    });
+//     const task = await Task.findOne({
+//       _id: taskId,
+//       userId: req.getUser._id,
+//     });
 
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
 
-    task.due = due;
-    await task.save();
+//     task.priority = priority;
+//     await task.save();
 
-    res.status(200).json({ sucess: true, data: task });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
+//     res.status(200).json({ sucess: true, data: task });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
-const notesUpdate = async (req, res) => {
-  try {
-    const { notes } = req.body;
-    const taskId = req.params.taskid;
+// const updateDuedate = async (req, res) => {
+//   try {
+//     const { due } = req.body;
+//     const taskId = req.params.taskid;
 
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
-      return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
-    }
+//     if (!mongoose.Types.ObjectId.isValid(taskId)) {
+//       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
+//     }
 
-    const task = await Task.findById({
-      _id: taskId,
-      userId: req.getUser._id,
-    });
+//     const task = await Task.findOne({
+//       _id: taskId,
+//       userId: req.getUser._id,
+//     });
 
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
 
-    task.notes = notes;
-    await task.save();
+//     task.due = due;
+//     await task.save();
 
-    res.status(200).json({ sucess: true, data: task });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
+//     res.status(200).json({ sucess: true, data: task });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
-const createSteps = async (req, res) => {
-  try {
-    const taskId = req.params.taskid;
-    const { text } = req.body;
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
-      return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
-    }
+// const notesUpdate = async (req, res) => {
+//   try {
+//     const { notes } = req.body;
+//     const taskId = req.params.taskid;
 
-    const task = await Task.findById({
-      _id: taskId,
-      userId: req.getUser._id,
-    });
+//     if (!mongoose.Types.ObjectId.isValid(taskId)) {
+//       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
+//     }
 
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
+//     const task = await Task.findOne({
+//       _id: taskId,
+//       userId: req.getUser._id,
+//     });
 
-    task.steps.push({ text });
-    await task.save();
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
 
-    res.status(200).json({ sucess: true, data: task });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
+//     task.notes = notes;
+//     await task.save();
 
-const updateTaskSteps = async (req, res) => {
-  try {
-    const { taskid, stepid } = req.params;
-    const { text, done } = req.body;
-    if (
-      !mongoose.Types.ObjectId.isValid(taskid) ||
-      !mongoose.Types.ObjectId.isValid(stepid)
-    ) {
-      return res.status(400).json({ sucess: false, message: "Invalid Id's" });
-    }
+//     res.status(200).json({ sucess: true, data: task });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
-    const task = await Task.findOne({
-      _id: taskid,
-      userId: req.getUser._id,
-    });
+// const createSteps = async (req, res) => {
+//   try {
+//     const taskId = req.params.taskid;
+//     const { text } = req.body;
+//     if (!mongoose.Types.ObjectId.isValid(taskId)) {
+//       return res.status(400).json({ sucess: false, message: "Invalid TaskId" });
+//     }
 
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
+//     const task = await Task.findById({
+//       _id: taskId,
+//       userId: req.getUser._id,
+//     });
 
-    const step = task.steps.id(stepid);
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
 
-    if (!step) {
-      return res.status(404).json({
-        success: false,
-        message: "Step not found",
-      });
-    }
+//     task.steps.push({ text });
+//     await task.save();
 
-    if (text !== undefined) {
-      step.text = text;
-    }
+//     res.status(200).json({ sucess: true, data: task });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
-    if (done !== undefined) {
-      step.done = done;
-    }
+// const updateTaskSteps = async (req, res) => {
+//   try {
+//     const { taskid, stepid } = req.params;
+//     const { text, done } = req.body;
+//     if (
+//       !mongoose.Types.ObjectId.isValid(taskid) ||
+//       !mongoose.Types.ObjectId.isValid(stepid)
+//     ) {
+//       return res.status(400).json({ sucess: false, message: "Invalid Id's" });
+//     }
 
-    await task.save();
+//     const task = await Task.findOne({
+//       _id: taskid,
+//       userId: req.getUser._id,
+//     });
 
-    return res.status(200).json({
-      success: true,
-      message: "Step updated successfully",
-      data: task,
-    });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
 
-const removeSteps = async (req, res) => {
-  try {
-    const { taskid, stepid } = req.params;
+//     const step = task.steps.id(stepid);
 
-    if (
-      !mongoose.Types.ObjectId.isValid(taskid) ||
-      !mongoose.Types.ObjectId.isValid(stepid)
-    ) {
-      return res.status(400).json({ sucess: false, message: "Invalid Id's" });
-    }
+//     if (!step) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Step not found",
+//       });
+//     }
 
-    const task = await Task.findOne({
-      _id: taskid,
-      userId: req.getUser._id,
-    });
+//     if (text !== undefined) {
+//       step.text = text;
+//     }
 
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
+//     if (done !== undefined) {
+//       step.done = done;
+//     }
 
-    const step = task.steps.id(stepid);
+//     await task.save();
 
-    if (!step) {
-      return res.status(404).json({
-        success: false,
-        message: "Step not found",
-      });
-    }
+//     return res.status(200).json({
+//       success: true,
+//       message: "Step updated successfully",
+//       data: task,
+//     });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
-    task.steps.pull(stepid);
+// const removeSteps = async (req, res) => {
+//   try {
+//     const { taskid, stepid } = req.params;
 
-    await task.save();
+//     if (
+//       !mongoose.Types.ObjectId.isValid(taskid) ||
+//       !mongoose.Types.ObjectId.isValid(stepid)
+//     ) {
+//       return res.status(400).json({ sucess: false, message: "Invalid Id's" });
+//     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Step deleted successfully",
-      data: task,
-    });
-  } catch (e) {
-    res.status(500).json({ sucess: false, message: e.message });
-  }
-};
+//     const task = await Task.findOne({
+//       _id: taskid,
+//       userId: req.getUser._id,
+//     });
+
+//     if (!task) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Task not found",
+//       });
+//     }
+
+//     const step = task.steps.id(stepid);
+
+//     if (!step) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Step not found",
+//       });
+//     }
+
+//     task.steps.pull(stepid);
+
+//     await task.save();
+
+//     return res.status(200).json({
+//       success: true,
+//       message: "Step deleted successfully",
+//       data: task,
+//     });
+//   } catch (e) {
+//     res.status(500).json({ sucess: false, message: e.message });
+//   }
+// };
 
 module.exports = {
   createTask,
@@ -391,11 +430,11 @@ module.exports = {
   editTask,
   getTaskById,
   toogleTask,
-  updateTaskPriority,
   toogleMyday,
-  updateDuedate,
-  notesUpdate,
-  createSteps,
-  updateTaskSteps,
-  removeSteps,
+  // updateTaskPriority,
+  // updateDuedate,
+  // notesUpdate,
+  // createSteps,
+  // updateTaskSteps,
+  // removeSteps,
 };

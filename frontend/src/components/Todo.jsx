@@ -3,9 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import {
-  Check,
   Plus,
-  Trash2,
   Flag,
   CalendarDays,
   ChevronDown,
@@ -14,13 +12,18 @@ import {
   Inbox,
   X,
   Menu,
-  AlertCircle,
 } from "lucide-react";
+
 import { ThemeContext } from "../utils/ThemeContext";
+import { DetailPanel } from "./task/DetailPanel";
+import { TaskRow } from "./task/TaskRow";
+import axios from "axios";
+import { useDispatch, useSelector } from "react-redux";
+import { addTask, setTasks, removeTask } from "../utils/TaskSlice";
 
 /* ---------- constants ---------- */
 
-const STORE_TASKS = "noteflow-todos-v2";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 const PRIORITY = {
   high: {
@@ -45,6 +48,7 @@ const PRIORITY = {
     active: "bg-sky-500 text-white shadow-sm shadow-sky-500/25",
   },
 };
+
 const ORDER = ["high", "medium", "low"];
 
 const COLORS = {
@@ -66,27 +70,29 @@ const COLORS = {
   },
 };
 
+/* ---------- smart views ---------- */
+
 const SMART = [
   {
     id: "myday",
     label: "My Day",
     icon: Sun,
     color: "indigo",
-    test: (t) => t.myDay,
+    test: (task) => task.myDay,
   },
   {
     id: "important",
     label: "Important",
     icon: Star,
     color: "rose",
-    test: (t) => t.priority === "high",
+    test: (task) => task.priority === "high",
   },
   {
     id: "planned",
     label: "Planned",
     icon: CalendarDays,
     color: "sky",
-    test: (t) => !!t.due,
+    test: (task) => Boolean(task.due),
   },
   {
     id: "all",
@@ -99,57 +105,78 @@ const SMART = [
 
 /* ---------- helpers ---------- */
 
-const read = (key, fallback) => {
-  try {
-    const v = JSON.parse(localStorage.getItem(key));
-    return v ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const toISO = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-
-const fmt = (d) =>
-  d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const fmt = (date) =>
+  date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+  });
 
 const dueInfo = (due) => {
   if (!due) return null;
-  const d = new Date(due + "T00:00:00");
+
+  const date = new Date(due.length === 10 ? `${due}T00:00:00` : due);
+
+  if (Number.isNaN(date.getTime())) return null;
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const diff = Math.round((d - today) / 86400000);
-  if (diff < 0) return { label: `Overdue · ${fmt(d)}`, late: true };
-  if (diff === 0) return { label: "Today", late: false };
-  if (diff === 1) return { label: "Tomorrow", late: false };
-  return { label: fmt(d), late: false };
+
+  const dueDate = new Date(date);
+  dueDate.setHours(0, 0, 0, 0);
+
+  const diff = Math.round((dueDate - today) / 86400000);
+
+  if (diff < 0) {
+    return {
+      label: `Overdue · ${fmt(dueDate)}`,
+      late: true,
+    };
+  }
+
+  if (diff === 0) {
+    return { label: "Today", late: false };
+  }
+
+  if (diff === 1) {
+    return { label: "Tomorrow", late: false };
+  }
+
+  return {
+    label: fmt(dueDate),
+    late: false,
+  };
 };
 
 const T = (isDark) => ({
   page: isDark ? "bg-[#0B0B0B]" : "bg-[#F8F7FC]",
+
   panel: isDark
     ? "bg-[#0B0B0B] border-white/[0.07]"
     : "bg-white border-zinc-200/80",
+
   card: isDark
     ? "bg-white/[0.02] border-white/[0.07]"
     : "bg-white border-zinc-200/80",
+
   line: isDark ? "border-white/[0.07]" : "border-zinc-200/80",
+
   title: isDark ? "text-zinc-100" : "text-zinc-900",
+
   muted: isDark ? "text-zinc-400" : "text-zinc-500",
+
   hover: isDark ? "hover:bg-white/[0.04]" : "hover:bg-zinc-100/80",
+
   field: isDark
     ? "bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500"
     : "bg-zinc-100/80 text-zinc-900 placeholder:text-zinc-400",
 });
 
-/* ---------- small pieces ---------- */
+/* ---------- navigation item ---------- */
 
 function NavItem({ icon: Icon, label, count, active, color, onClick }) {
   const { theme } = useContext(ThemeContext);
   const c = T(theme === "Dark");
+
   return (
     <button
       onClick={onClick}
@@ -158,7 +185,9 @@ function NavItem({ icon: Icon, label, count, active, color, onClick }) {
       }`}
     >
       <Icon size={16} className="shrink-0" />
+
       <span className="flex-1 truncate text-left">{label}</span>
+
       {count > 0 && (
         <span className="text-xs tabular-nums opacity-70">{count}</span>
       )}
@@ -166,539 +195,451 @@ function NavItem({ icon: Icon, label, count, active, color, onClick }) {
   );
 }
 
-function TaskRow({ task, selected, onSelect, onToggle, onCycle }) {
-  const { theme } = useContext(ThemeContext);
-  const isDark = theme === "Dark";
-  const c = T(isDark);
-  const p = PRIORITY[task.priority];
-  const d = dueInfo(task.due);
-  const steps = task.steps || [];
-  const stepsDone = steps.filter((s) => s.done).length;
-
-  return (
-    <motion.li
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 24 }}
-      transition={{ duration: 0.2 }}
-      onClick={onSelect}
-      className={`group relative flex cursor-pointer items-center gap-3.5 overflow-hidden rounded-xl border py-3 pl-5 pr-3.5 shadow-sm transition-all ${
-        selected
-          ? isDark
-            ? "border-indigo-400/50 bg-indigo-500/10"
-            : "border-indigo-400 bg-indigo-50/70"
-          : isDark
-            ? "border-white/[0.07] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.04]"
-            : "border-zinc-200/80 bg-white hover:border-indigo-300/80 hover:shadow"
-      }`}
-    >
-      <span
-        className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${p.bar} ${
-          task.done ? "opacity-20" : ""
-        }`}
-      />
-
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle();
-        }}
-        aria-label={task.done ? "Mark as not done" : "Mark as done"}
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
-          task.done
-            ? "border-indigo-500 bg-indigo-500"
-            : isDark
-              ? "border-zinc-600 hover:border-indigo-400"
-              : "border-zinc-300 hover:border-indigo-500"
-        }`}
-      >
-        <AnimatePresence>
-          {task.done && (
-            <motion.span
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              transition={{ type: "spring", stiffness: 500, damping: 22 }}
-            >
-              <Check size={12} strokeWidth={3.5} className="text-white" />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </button>
-
-      <div className="min-w-0 flex-1">
-        <p
-          className={`truncate text-sm font-medium ${
-            task.done ? `line-through ${c.muted}` : c.title
-          }`}
-        >
-          {task.text}
-        </p>
-        <div
-          className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs ${c.muted}`}
-        >
-          {task.myDay && !task.done && (
-            <span className="flex items-center gap-1 font-medium text-indigo-500">
-              <Sun size={11} /> My Day
-            </span>
-          )}
-          {d && !task.done && (
-            <span
-              className={`flex items-center gap-1 ${
-                d.late ? "font-medium text-rose-500" : ""
-              }`}
-            >
-              {d.late ? <AlertCircle size={11} /> : <CalendarDays size={11} />}
-              {d.label}
-            </span>
-          )}
-          {steps.length > 0 && (
-            <span>
-              {stepsDone}/{steps.length} steps
-            </span>
-          )}
-        </div>
-      </div>
-
-      {!task.done && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onCycle();
-          }}
-          title="Change priority"
-          className={`hidden items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition active:scale-95 sm:flex ${p.chip}`}
-        >
-          <Flag size={11} /> {p.label}
-        </button>
-      )}
-    </motion.li>
-  );
-}
-
-function DetailPanel({ task, onChange, onClose, onDelete }) {
-  const { theme } = useContext(ThemeContext);
-  const isDark = theme === "Dark";
-  const c = T(isDark);
-  const [step, setStep] = useState("");
-  const steps = task.steps || [];
-
-  const addStep = () => {
-    const v = step.trim();
-    if (!v) return;
-    onChange({ steps: [...steps, { id: Date.now(), text: v, done: false }] });
-    setStep("");
-  };
-
-  const label = `mb-2 text-[11px] font-semibold uppercase tracking-widest ${c.muted}`;
-
-  return (
-    <>
-      <div
-        onClick={onClose}
-        className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] lg:hidden"
-      />
-      <motion.aside
-        initial={{ opacity: 0, x: 40 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: 40 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-        className={`fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shrink-0 xl:w-96 ${c.panel}`}
-      >
-        <div
-          className={`flex items-center justify-between border-b px-5 py-3.5 ${c.line}`}
-        >
-          <p className={`text-sm font-semibold ${c.title}`}>Task details</p>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className={`rounded-lg p-1.5 transition ${c.muted} ${c.hover}`}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-          <input
-            value={task.text}
-            onChange={(e) => onChange({ text: e.target.value })}
-            className={`w-full bg-transparent text-lg font-semibold tracking-tight outline-none ${c.title}`}
-          />
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => onChange({ done: !task.done })}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
-                task.done ? "bg-indigo-600 text-white" : `${c.field} ${c.hover}`
-              }`}
-            >
-              <Check size={14} /> {task.done ? "Completed" : "Mark complete"}
-            </button>
-            <button
-              onClick={() => onChange({ myDay: !task.myDay })}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
-                task.myDay
-                  ? "bg-indigo-500/15 text-indigo-500"
-                  : `${c.field} ${c.hover}`
-              }`}
-            >
-              <Sun size={14} /> {task.myDay ? "In My Day" : "Add to My Day"}
-            </button>
-          </div>
-
-          <div>
-            <p className={label}>Priority</p>
-            <div
-              className={`flex rounded-xl p-1 ${isDark ? "bg-white/[0.04]" : "bg-zinc-100"}`}
-            >
-              {ORDER.map((k) => (
-                <button
-                  key={k}
-                  onClick={() => onChange({ priority: k })}
-                  className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition ${
-                    task.priority === k ? PRIORITY[k].active : c.muted
-                  }`}
-                >
-                  <Flag size={11} /> {PRIORITY[k].label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className={label}>Due date</p>
-            <div className="flex items-center gap-2">
-              <label
-                className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm ${c.field}`}
-              >
-                <CalendarDays size={15} className={c.muted} />
-                <input
-                  type="date"
-                  value={task.due || ""}
-                  onChange={(e) => onChange({ due: e.target.value })}
-                  className={`w-full bg-transparent outline-none ${
-                    isDark ? "[color-scheme:dark]" : ""
-                  }`}
-                />
-              </label>
-              {task.due && (
-                <button
-                  onClick={() => onChange({ due: "" })}
-                  aria-label="Clear date"
-                  className={`rounded-lg p-2 transition ${c.muted} ${c.hover}`}
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <p className={label}>
-              Steps
-              {steps.length > 0 && (
-                <span className="tracking-normal">
-                  {" "}
-                  · {steps.filter((s) => s.done).length}/{steps.length}
-                </span>
-              )}
-            </p>
-            <ul className="space-y-1">
-              {steps.map((s) => (
-                <li key={s.id} className="group flex items-center gap-2.5">
-                  <button
-                    onClick={() =>
-                      onChange({
-                        steps: steps.map((x) =>
-                          x.id === s.id ? { ...x, done: !x.done } : x,
-                        ),
-                      })
-                    }
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                      s.done
-                        ? "border-indigo-500 bg-indigo-500"
-                        : isDark
-                          ? "border-zinc-600"
-                          : "border-zinc-300"
-                    }`}
-                  >
-                    {s.done && (
-                      <Check size={9} strokeWidth={4} className="text-white" />
-                    )}
-                  </button>
-                  <span
-                    className={`flex-1 py-1 text-sm ${
-                      s.done ? `line-through ${c.muted}` : c.title
-                    }`}
-                  >
-                    {s.text}
-                  </span>
-                  <button
-                    onClick={() =>
-                      onChange({ steps: steps.filter((x) => x.id !== s.id) })
-                    }
-                    aria-label="Remove step"
-                    className="rounded p-1 text-red-500 opacity-0 transition hover:bg-red-500/10 group-hover:opacity-100"
-                  >
-                    <X size={13} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={addStep}
-                disabled={!step.trim()}
-                aria-label="Add step"
-                className="shrink-0 rounded-md p-1 text-indigo-500 transition hover:bg-indigo-500/10 active:scale-95 disabled:opacity-40 disabled:hover:bg-transparent"
-              >
-                <Plus size={15} />
-              </button>
-              <input
-                value={step}
-                onChange={(e) => setStep(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addStep()}
-                placeholder="Add a step"
-                className={`w-full bg-transparent text-sm outline-none ${
-                  isDark
-                    ? "text-zinc-100 placeholder:text-zinc-500"
-                    : "text-zinc-900 placeholder:text-zinc-400"
-                }`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <p className={label}>Notes</p>
-            <textarea
-              value={task.notes || ""}
-              onChange={(e) => onChange({ notes: e.target.value })}
-              rows={4}
-              placeholder="Add a note"
-              className={`w-full resize-none rounded-xl p-3 text-sm outline-none ${c.field}`}
-            />
-          </div>
-        </div>
-
-        <div
-          className={`flex items-center justify-between border-t px-5 py-3 ${c.line}`}
-        >
-          <p className={`text-xs ${c.muted}`}>
-            Created {fmt(new Date(task.createdAt || task.id))}
-          </p>
-          <button
-            onClick={onDelete}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-500 transition hover:bg-red-500/10 active:scale-95"
-          >
-            <Trash2 size={14} /> Delete
-          </button>
-        </div>
-      </motion.aside>
-    </>
-  );
-}
-
 /* ---------- app ---------- */
 
 export default function Todo() {
   const [searchParams, setSearchParams] = useSearchParams();
+
   const taskInputRef = useRef(null);
+
   const { theme, search } = useContext(ThemeContext);
+
   const isDark = theme === "Dark";
   const c = T(isDark);
 
-  const [tasks, setTasks] = useState(() => read(STORE_TASKS, []));
+  /* ---------- state ---------- */
+
   const [view, setView] = useState("myday");
   const [selectedId, setSelectedId] = useState(null);
   const [showDone, setShowDone] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  /* ---------- creation form state ---------- */
 
   const [text, setText] = useState("");
   const [priority, setPriority] = useState("medium");
   const [due, setDue] = useState("");
   const [composerMyDay, setComposerMyDay] = useState(true);
 
-  useEffect(() => {
+  const dispatch = useDispatch();
+
+  const tasks = useSelector((state) => state.task.data || []);
+
+  const fetchTasks = async () => {
     try {
-      localStorage.setItem(STORE_TASKS, JSON.stringify(tasks));
-    } catch {
-      /* storage unavailable */
+      const result = await axios.get(`${BASE_URL}/api/task/get-all-tasks`, {
+        withCredentials: true,
+      });
+      dispatch(
+        setTasks(Array.isArray(result.data.data) ? result.data.data : []),
+      );
+    } catch (e) {
+      console.log(e);
     }
-  }, [tasks]);
+  };
 
-  const createAction = searchParams.get("create");
-  useEffect(() => {
-    if (createAction !== "task") return;
-    setText("");
-    taskInputRef.current?.focus();
-    setSearchParams(new URLSearchParams(), { replace: true });
-  }, [createAction, setSearchParams]);
+  /* ---------- persist tasks ---------- */
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && setSelectedId(null);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    fetchTasks();
   }, []);
 
-  const meta = SMART.find((v) => v.id === view) ?? SMART[0];
+  /* ---------- URL create action ---------- */
+
+  const createAction = searchParams.get("create");
+
+  useEffect(() => {
+    if (createAction !== "task") return;
+
+    setView("myday");
+    setText("");
+
+    taskInputRef.current?.focus();
+
+    setSearchParams(new URLSearchParams(), {
+      replace: true,
+    });
+  }, [createAction, setSearchParams]);
+
+  /* ---------- keyboard events ---------- */
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        setSelectedId(null);
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  /* ---------- current view ---------- */
+
+  const meta = SMART.find((item) => item.id === view) ?? SMART[0];
+
+  /* ---------- search ---------- */
 
   const q = (search || "").trim().toLowerCase();
-  const inView = useMemo(
-    () =>
-      tasks
-        .filter(meta.test)
-        .filter(
-          (t) =>
-            !q ||
-            t.text.toLowerCase().includes(q) ||
-            (t.notes || "").toLowerCase().includes(q),
-        ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tasks, view, q],
-  );
 
-  const active = useMemo(
-    () =>
-      inView
-        .filter((t) => !t.done)
-        .sort(
-          (a, b) =>
-            PRIORITY[a.priority].rank - PRIORITY[b.priority].rank ||
-            (a.due || "9999").localeCompare(b.due || "9999") ||
-            b.id - a.id,
-        ),
-    [inView],
-  );
-  const done = useMemo(
-    () => inView.filter((t) => t.done).sort((a, b) => b.id - a.id),
-    [inView],
-  );
+  /* ---------- filtered tasks ---------- */
+
+  const inView = useMemo(() => {
+    return tasks
+      .filter(Boolean)
+      .filter(meta.test)
+      .filter(
+        (task) =>
+          !q ||
+          (task.text || "").toLowerCase().includes(q) ||
+          (task.notes || "").toLowerCase().includes(q),
+      );
+  }, [tasks, view, search]);
+
+  /* ---------- active tasks ---------- */
+
+  const active = useMemo(() => {
+    return inView
+      .filter((task) => !task.done)
+      .sort(
+        (a, b) =>
+          PRIORITY[a.priority].rank - PRIORITY[b.priority].rank ||
+          (a.due || "9999").localeCompare(b.due || "9999") ||
+          (b.createdAt || b.id) - (a.createdAt || a.id),
+      );
+  }, [inView]);
+
+  /* ---------- completed tasks ---------- */
+
+  const done = useMemo(() => {
+    return inView
+      .filter((task) => task.done)
+      .sort((a, b) => (b.createdAt || b.id) - (a.createdAt || a.id));
+  }, [inView]);
+
+  /* ---------- progress ---------- */
 
   const total = inView.length;
+
   const pct = total ? Math.round((done.length / total) * 100) : 0;
+
   const overallPct = tasks.length
-    ? Math.round((tasks.filter((t) => t.done).length / tasks.length) * 100)
+    ? Math.round(
+        (tasks.filter((task) => task.done).length / tasks.length) * 100,
+      )
     : 0;
-  const overdue = active.filter((t) => dueInfo(t.due)?.late).length;
-  const highLeft = active.filter((t) => t.priority === "high").length;
 
-  const countFor = (test) => tasks.filter((t) => !t.done && test(t)).length;
-  const selected = tasks.find((t) => t.id === selectedId) || null;
-  const todayISO = toISO(new Date());
+  const overdue = active.filter((task) => dueInfo(task.due)?.late).length;
 
-  const update = (id, patch) =>
-    setTasks((p) => p.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  const highLeft = active.filter((task) => task.priority === "high").length;
 
-  const addTask = () => {
-    const value = text.trim();
-    if (!value) return;
-    const t = {
-      id: Date.now(),
-      text: value,
+  /* ---------- sidebar counts ---------- */
+
+  const countFor = (test) =>
+    tasks.filter((task) => !task.done && test(task)).length;
+
+  /* ---------- selected task ---------- */
+
+  const selected =
+    tasks.find((task) => (task._id ?? task.id) === selectedId) || null;
+
+  /* ---------- update task ---------- */
+
+  // 1. Update task title
+  const editTask = async (taskId, updates) => {
+    try {
+      const res = await axios.patch(
+        `${BASE_URL}/api/task/edit-task/${taskId}`,
+        updates,
+        { withCredentials: true },
+      );
+
+      dispatch(
+        setTasks(
+          tasks.map((task) =>
+            (task._id ?? task.id) === taskId ? res.data.data : task,
+          ),
+        ),
+      );
+
+      toast.success("Task updated");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update task");
+    }
+  };
+
+  // 2. Toggle My Day
+  const toggleMyDay = async (taskId) => {
+    try {
+      const res = await axios.patch(
+        `${BASE_URL}/api/task/my-day/${taskId}`,
+        {},
+        { withCredentials: true },
+      );
+
+      dispatch(
+        setTasks(
+          tasks.map((task) =>
+            (task._id ?? task.id) === taskId ? res.data.data : task,
+          ),
+        ),
+      );
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update My Day");
+    }
+  };
+
+  // 3. Toggle task completion
+  const toggleTask = async (taskId) => {
+    try {
+      const res = await axios.patch(
+        `${BASE_URL}/api/task/toogle/${taskId}`,
+        {},
+        { withCredentials: true },
+      );
+
+      dispatch(
+        setTasks(
+          tasks.map((task) =>
+            (task._id ?? task.id) === taskId ? res.data.data : task,
+          ),
+        ),
+      );
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update task");
+    }
+  };
+
+  //
+
+  /* ---------- create task ---------- */
+
+  const createTask = async () => {
+    if (!text.trim()) {
+      toast.error("Please enter a task");
+      return;
+    }
+
+    const body = {
+      text: text.trim(),
       done: false,
-      priority: view === "important" ? "high" : priority,
-      due: view === "planned" && !due ? todayISO : due,
-      myDay: view === "myday" ? true : composerMyDay,
+      priority,
+      due,
+      myDay: composerMyDay,
       notes: "",
       steps: [],
-      createdAt: Date.now(),
     };
-    setTasks((p) => [t, ...p]);
-    toast.success("Task created");
-    setText("");
-    setDue("");
-    setPriority(view === "important" ? "high" : "medium");
-    if (view !== "myday") setComposerMyDay(false);
+
+    try {
+      const response = await axios.post(`${BASE_URL}/api/task/add-task`, body, {
+        withCredentials: true,
+      });
+
+      const newTask = response.data.task;
+
+      if (!newTask || !newTask._id) {
+        console.error("Invalid created task:", newTask);
+        toast.error("Server did not return the created task");
+        return;
+      }
+
+      dispatch(addTask(newTask));
+
+      setText("");
+      setPriority("medium");
+      setDue("");
+      setComposerMyDay(true);
+
+      toast.success("Task created successfully");
+    } catch (error) {
+      console.error("Create task error:", error);
+      toast.error(error.response?.data?.message || "Failed to create task");
+    }
   };
 
-  const removeTask = (id) => {
-    setTasks((p) => p.filter((t) => t.id !== id));
-    setSelectedId(null);
-    toast.success("Task deleted");
+  /* ---------- delete task ---------- */
+
+  const DeleteTask = async (task_id) => {
+    if (!task_id) {
+      toast.error("Invalid Task ID .");
+      return;
+    }
+    try {
+      const res = await axios.delete(
+        `${BASE_URL}/api/task/delete-task/${task_id}`,
+        { withCredentials: true },
+      );
+      dispatch(removeTask(res.data?.data));
+      fetchTasks();
+      toast.success("Task Deleted Sucessfuly.");
+    } catch (error) {
+      console.log(error);
+      toast.error(error.res.data?.message);
+    }
   };
+
+  /* ---------- clear completed ---------- */
 
   const clearDone = () => {
-    const ids = new Set(done.map((t) => t.id));
-    setTasks((p) => p.filter((t) => !ids.has(t.id)));
+    const ids = new Set(done.map((task) => task._id ?? task.id));
+
+    dispatch(setTasks(tasks.filter((task) => !ids.has(task._id ?? task.id))));
+
     toast.success("Completed tasks cleared");
   };
 
-  const cyclePriority = (t) =>
-    update(t.id, {
-      priority: ORDER[(ORDER.indexOf(t.priority) + 1) % ORDER.length],
+  /* ---------- change priority ---------- */
+
+  const cyclePriority = (task) => {
+    const currentIndex = ORDER.indexOf(task.priority);
+
+    const nextPriority = ORDER[(currentIndex + 1) % ORDER.length];
+    // taskPriority(task._id ?? task.id, nextPriority);
+    editTask(task._id ?? task.id, {
+      priority: nextPriority,
     });
+  };
+
+  // const taskPriority = async (taskId, priority) => {
+  //   try {
+  //     const res = await axios.patch(
+  //       `${BASE_URL}/api/task/priority/${taskId}`,
+  //       { priority },
+  //       { withCredentials: true },
+  //     );
+
+  //     dispatch(
+  //       setTasks(
+  //         tasks.map((task) =>
+  //           (task._id ?? task.id) === taskId ? res.data.data : task,
+  //         ),
+  //       ),
+  //     );
+
+  //     toast.success("Priority updated");
+  //   } catch (error) {
+  //     toast.error(error.response?.data?.message || "Failed to update priority");
+  //   }
+  // };
 
   const pickView = (id) => {
     setView(id);
     setSelectedId(null);
     setMenuOpen(false);
-    setComposerMyDay(id === "myday");
-    setPriority(id === "important" ? "high" : "medium");
   };
+
+  /* ---------- empty state ---------- */
 
   const emptyText = q
     ? "No tasks match your search."
     : view === "myday"
       ? "Plan your day. Add a task above to get started."
-      : "Nothing here yet. Add a task above.";
+      : "Nothing here yet.";
+
+  /* ---------- UI ---------- */
 
   return (
     <div
-      className={`flex h-[calc(100vh-4rem)] w-full overflow-hidden ${c.page}`}
+      className={`flex h-[calc(100vh-4rem)] w-full overflow-hidden ${
+        isDark ? "bg-[#0B0A0F]" : "bg-[#F7F7FC]"
+      }`}
     >
-      {/* MOBILE DRAWER BACKDROP */}
-      {menuOpen && (
-        <div
-          onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
-        />
-      )}
+      {/* MOBILE BACKDROP */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-0 z-30 bg-black/25 md:hidden"
+          />
+        )}
+      </AnimatePresence>
 
-      {/* TASKS SUB-SIDEBAR */}
+      {/* SIDEBAR */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r p-3 transition-transform duration-200 md:static md:z-auto md:translate-x-0 ${c.panel} ${
-          menuOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r p-3.5 transition-transform duration-300 ease-out md:static md:z-auto md:translate-x-0 ${
+          isDark
+            ? "border-white/10 bg-[#121018]"
+            : "border-indigo-100/80 bg-white"
+        } ${menuOpen ? "translate-x-0 shadow-2xl md:shadow-none" : "-translate-x-full"}`}
       >
-        <div className="mb-2 flex items-center justify-between px-2 md:hidden">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        {/* MOBILE HEADER */}
+        <div className="mb-3 flex items-center justify-between px-2.5 md:hidden">
+          <span
+            className={`text-[11px] font-semibold uppercase tracking-widest ${c.muted}`}
+          >
             Views
           </span>
+
           <button
+            type="button"
             onClick={() => setMenuOpen(false)}
             aria-label="Close views"
-            className={`rounded-lg p-1 ${c.muted} ${c.hover}`}
+            className={`grid h-8 w-8 place-items-center rounded-full transition active:scale-95 ${
+              isDark
+                ? "bg-white/[0.06] text-zinc-300 hover:bg-white/10"
+                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70"
+            }`}
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
+        {/* SECTION LABEL (DESKTOP) */}
+        <p
+          className={`mb-2 hidden px-3 pt-1 text-[11px] font-semibold uppercase tracking-widest md:block ${c.muted}`}
+        >
+          Views
+        </p>
+
+        {/* NAVIGATION */}
         <nav className="flex-1 space-y-1">
-          {SMART.map((v) => (
+          {SMART.map((item) => (
             <NavItem
-              key={v.id}
-              icon={v.icon}
-              label={v.label}
-              color={v.color}
-              count={countFor(v.test)}
-              active={view === v.id}
-              onClick={() => pickView(v.id)}
+              key={item.id}
+              icon={item.icon}
+              label={item.label}
+              color={item.color}
+              count={countFor(item.test)}
+              active={view === item.id}
+              onClick={() => pickView(item.id)}
             />
           ))}
         </nav>
 
+        {/* OVERALL PROGRESS */}
         <div
-          className={`mt-3 rounded-2xl bg-gradient-to-br p-4 text-white ${
+          className={`relative mt-4 overflow-hidden rounded-3xl border p-4 ${
             isDark
-              ? "from-indigo-950 to-violet-950"
-              : "from-indigo-600 to-violet-600"
+              ? "border-white/10 bg-gradient-to-br from-[#6941C6]/35 via-[#1C162E] to-[#121018] text-white"
+              : "border-[#6941C6]/20 bg-gradient-to-br from-[#6941C6] to-[#7F56D9] text-white shadow-lg shadow-[#6941C6]/25"
           }`}
         >
-          <p className="text-xs font-medium text-white/75">Overall progress</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums">{overallPct}%</p>
-          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/10 blur-xl"
+          />
+
+          <div className="relative flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-white/75">
+              Overall progress
+            </p>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
+              Live
+            </span>
+          </div>
+
+          <p className="relative mt-2 text-3xl font-bold tracking-tight tabular-nums">
+            {overallPct}%
+          </p>
+
+          <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-white/20">
             <motion.div
               className="h-full rounded-full bg-white"
               initial={{ width: 0 }}
@@ -709,62 +650,112 @@ export default function Todo() {
         </div>
       </aside>
 
-      {/* MAIN */}
+      {/* MAIN CONTENT */}
+
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6">
-          {/* COMPACT VIEW HEADER */}
+        <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+          {/* VIEW HEADER */}
           <motion.div
             key={view}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-wrap items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
+              {/* MOBILE MENU BUTTON */}
               <button
+                type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open views"
-                className={`rounded-lg border p-2 md:hidden ${c.card} ${c.muted} ${c.hover}`}
+                className={`grid h-10 w-10 place-items-center rounded-2xl border transition active:scale-95 md:hidden ${
+                  isDark
+                    ? "border-white/10 bg-[#121018] text-zinc-300 hover:bg-white/[0.06]"
+                    : "border-indigo-100/80 bg-white text-zinc-600 shadow-sm hover:bg-zinc-50"
+                }`}
               >
-                <Menu size={17} />
+                <Menu size={18} />
               </button>
+
+              {/* VIEW ICON */}
               <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl ${COLORS[meta.color].badge}`}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm ${COLORS[meta.color].badge}`}
               >
-                <meta.icon size={20} />
+                <meta.icon size={21} />
               </span>
+
+              {/* VIEW TITLE */}
               <div>
                 <h1
-                  className={`text-xl font-bold tracking-tight sm:text-2xl ${c.title}`}
+                  className={`text-2xl font-bold tracking-tight sm:text-[26px] ${
+                    isDark ? "text-white" : "text-zinc-900"
+                  }`}
                 >
                   {meta.label}
                 </h1>
-                <p className={`text-xs ${c.muted}`}>
-                  {total === 0
-                    ? "A clean slate."
-                    : `${active.length} to do · ${done.length} done`}
-                  {highLeft > 0 && ` · ${highLeft} high priority`}
-                  {overdue > 0 && ` · ${overdue} overdue`}
-                </p>
+
+                <div
+                  className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs ${c.muted}`}
+                >
+                  <span>
+                    {total === 0
+                      ? "A clean slate."
+                      : `${active.length} to do · ${done.length} done`}
+                  </span>
+
+                  {highLeft > 0 && (
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        isDark
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      {highLeft} high priority
+                    </span>
+                  )}
+
+                  {overdue > 0 && (
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        isDark
+                          ? "bg-rose-500/15 text-rose-400"
+                          : "bg-rose-50 text-rose-600"
+                      }`}
+                    >
+                      {overdue} overdue
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
+            {/* VIEW PROGRESS */}
             {total > 0 && (
-              <div className="flex items-center gap-2.5">
+              <div
+                className={`flex items-center gap-3 rounded-full border px-3.5 py-2 ${
+                  isDark
+                    ? "border-white/10 bg-[#121018]"
+                    : "border-indigo-100/80 bg-white shadow-sm"
+                }`}
+              >
                 <div
-                  className={`h-2 w-24 overflow-hidden rounded-full ${
-                    isDark ? "bg-white/10" : "bg-zinc-200"
+                  className={`h-1.5 w-20 overflow-hidden rounded-full sm:w-24 ${
+                    isDark ? "bg-white/10" : "bg-zinc-200/80"
                   }`}
                 >
                   <motion.div
-                    className="h-full rounded-full bg-indigo-600"
+                    className="h-full rounded-full bg-[#6941C6]"
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}
                     transition={{ duration: 0.4, ease: "easeOut" }}
                   />
                 </div>
+
                 <span
-                  className={`text-xs font-semibold tabular-nums ${c.muted}`}
+                  className={`text-xs font-semibold tabular-nums ${
+                    isDark ? "text-zinc-200" : "text-zinc-700"
+                  }`}
                 >
                   {pct}%
                 </span>
@@ -772,163 +763,228 @@ export default function Todo() {
             )}
           </motion.div>
 
-          {/* COMPOSER */}
-          <div
-            className={`rounded-2xl border p-4 shadow-sm transition-shadow focus-within:border-indigo-500/40 focus-within:shadow-md ${c.card}`}
-          >
-            <div className="flex items-center gap-3">
-              <Plus size={18} className="shrink-0 text-indigo-500" />
-              <input
-                ref={taskInputRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addTask()}
-                placeholder={`Add a task to ${meta.label}...`}
-                className={`w-full bg-transparent text-sm outline-none sm:text-[15px] ${
-                  isDark
-                    ? "text-zinc-100 placeholder:text-zinc-500"
-                    : "text-zinc-900 placeholder:text-zinc-400"
-                }`}
-              />
-            </div>
-
+          {/* TASK CREATION FORM - ONLY MY DAY */}
+          {view === "myday" && (
             <div
-              className={`mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3 ${c.line}`}
+              className={`rounded-3xl border p-4 transition-all focus-within:ring-2 focus-within:ring-[#6941C6]/25 sm:p-5 ${
+                isDark
+                  ? "border-white/10 bg-[#121018] focus-within:border-[#6941C6]/50"
+                  : "border-indigo-100/80 bg-white shadow-sm shadow-indigo-100/50 focus-within:border-[#6941C6]/40 focus-within:shadow-md"
+              }`}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Priority Selector */}
-                <div
-                  className={`flex rounded-lg p-0.5 ${isDark ? "bg-white/[0.04]" : "bg-zinc-100"}`}
+              {/* TASK INPUT */}
+              <div className="flex items-center gap-3">
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
+                    isDark
+                      ? "bg-[#6941C6]/20 text-violet-300"
+                      : "bg-[#F4F0FD] text-[#6941C6]"
+                  }`}
                 >
-                  {ORDER.map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setPriority(k)}
-                      className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                        priority === k ? PRIORITY[k].active : c.muted
-                      }`}
-                    >
-                      <Flag size={11} /> {PRIORITY[k].label}
-                    </button>
-                  ))}
-                </div>
+                  <Plus size={15} strokeWidth={2.5} />
+                </span>
 
-                {/* Date Picker */}
-                <div className="flex items-center gap-1">
-                  <label
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                      due
-                        ? "bg-sky-500/15 text-sky-500"
-                        : isDark
-                          ? "bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"
-                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                    }`}
-                  >
-                    <CalendarDays size={13} />
-                    <input
-                      type="date"
-                      value={due}
-                      onChange={(e) => setDue(e.target.value)}
-                      className={`bg-transparent outline-none ${
-                        isDark ? "[color-scheme:dark]" : ""
-                      }`}
-                    />
-                  </label>
-                  {due && (
-                    <button
-                      type="button"
-                      onClick={() => setDue("")}
-                      aria-label="Clear due date"
-                      className={`rounded-lg p-1.5 transition ${c.muted} ${c.hover}`}
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-
-                {/* My Day Toggle */}
-                {view !== "myday" && (
-                  <button
-                    type="button"
-                    onClick={() => setComposerMyDay((v) => !v)}
-                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                      composerMyDay
-                        ? "bg-indigo-500/15 text-indigo-500"
-                        : `${c.field} ${c.hover}`
-                    }`}
-                  >
-                    <Sun size={12} /> My Day
-                  </button>
-                )}
+                <input
+                  ref={taskInputRef}
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => event.key === "Enter" && createTask()}
+                  placeholder="Add a task to My Day..."
+                  className={`w-full bg-transparent text-sm font-medium outline-none sm:text-[15px] ${
+                    isDark
+                      ? "text-zinc-100 placeholder:text-zinc-500"
+                      : "text-zinc-900 placeholder:text-zinc-400"
+                  }`}
+                />
               </div>
 
-              <button
-                type="button"
-                onClick={addTask}
-                disabled={!text.trim()}
-                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              <div
+                className={`mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3.5 ${
+                  isDark ? "border-white/[0.08]" : "border-zinc-100"
+                }`}
               >
-                Add task
-              </button>
-            </div>
-          </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* PRIORITY SELECTOR */}
+                  <div
+                    className={`flex rounded-full p-1 ${
+                      isDark ? "bg-white/[0.05]" : "bg-zinc-100/90"
+                    }`}
+                  >
+                    {ORDER.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setPriority(key)}
+                        className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition active:scale-95 ${
+                          priority === key
+                            ? `${PRIORITY[key].active} shadow-sm`
+                            : c.muted
+                        }`}
+                      >
+                        <Flag size={11} />
+                        {PRIORITY[key].label}
+                      </button>
+                    ))}
+                  </div>
 
-          {/* LIST */}
+                  {/* DUE DATE */}
+                  <div className="flex items-center gap-1">
+                    <div
+                      className={`relative flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        due
+                          ? isDark
+                            ? "bg-[#6941C6]/20 text-violet-300"
+                            : "bg-[#F4F0FD] text-[#6941C6]"
+                          : isDark
+                            ? "bg-white/[0.05] text-zinc-300 hover:bg-white/[0.09]"
+                            : "bg-zinc-100/90 text-zinc-600 hover:bg-zinc-200/70"
+                      }`}
+                    >
+                      <CalendarDays size={13} />
+                      <span>
+                        {due
+                          ? new Date(`${due}T00:00:00`).toLocaleDateString(
+                              undefined,
+                              {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              },
+                            )
+                          : "Due date"}
+                      </span>
+                      <input
+                        type="date"
+                        value={due}
+                        onChange={(event) => setDue(event.target.value)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        aria-label="Due date"
+                        className={`absolute inset-0 h-full w-full cursor-pointer opacity-0 ${
+                          isDark ? "[color-scheme:dark]" : ""
+                        }`}
+                      />
+                    </div>
+
+                    {due && (
+                      <button
+                        type="button"
+                        onClick={() => setDue("")}
+                        aria-label="Clear due date"
+                        className={`rounded-full p-1.5 transition hover:text-red-500 ${c.muted} ${c.hover}`}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* MY DAY TOGGLE */}
+                  <button
+                    type="button"
+                    onClick={() => setComposerMyDay((previous) => !previous)}
+                    aria-pressed={composerMyDay}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
+                      composerMyDay
+                        ? isDark
+                          ? "bg-amber-500/20 text-amber-300"
+                          : "bg-amber-50 text-amber-600"
+                        : isDark
+                          ? "bg-white/[0.05] text-zinc-300 hover:bg-white/[0.09]"
+                          : "bg-zinc-100/90 text-zinc-600 hover:bg-zinc-200/70"
+                    }`}
+                  >
+                    <Sun size={12} />
+                    My Day
+                  </button>
+                </div>
+
+                {/* ADD TASK BUTTON */}
+                <button
+                  type="button"
+                  onClick={createTask}
+                  disabled={!text.trim()}
+                  className="rounded-full bg-[#6941C6] px-5 py-2 text-xs font-semibold text-white shadow-md shadow-[#6941C6]/25 transition hover:bg-[#7A52D6] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                >
+                  Add task
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TASK LIST */}
           {total === 0 ? (
             <div
-              className={`flex flex-col items-center rounded-2xl border border-dashed py-14 ${
+              className={`flex flex-col items-center rounded-3xl border border-dashed py-16 text-center ${
                 isDark
-                  ? "border-white/10 bg-white/[0.01]"
-                  : "border-zinc-300 bg-white/60"
+                  ? "border-white/10 bg-[#121018]/60"
+                  : "border-indigo-200/80 bg-white/70"
               }`}
             >
               <span
-                className={`mb-3 grid h-11 w-11 place-items-center rounded-xl ${COLORS[meta.color].badge}`}
+                className={`mb-3.5 grid h-12 w-12 place-items-center rounded-2xl shadow-sm ${COLORS[meta.color].badge}`}
               >
                 <meta.icon size={22} />
               </span>
-              <p className={`text-sm font-semibold ${c.title}`}>{meta.label}</p>
-              <p className={`mt-1 text-xs ${c.muted}`}>{emptyText}</p>
+
+              <p
+                className={`text-sm font-semibold ${
+                  isDark ? "text-zinc-100" : "text-zinc-900"
+                }`}
+              >
+                {meta.label}
+              </p>
+
+              <p className={`mt-1 max-w-xs text-xs ${c.muted}`}>{emptyText}</p>
             </div>
           ) : (
             <>
-              <ul className="space-y-2">
+              {/* ACTIVE TASKS */}
+              <ul className="space-y-2.5">
                 <AnimatePresence initial={false}>
-                  {active.map((t) => (
+                  {active.map((task) => (
                     <TaskRow
-                      key={t.id}
-                      task={t}
-                      selected={selectedId === t.id}
-                      onSelect={() => setSelectedId(t.id)}
-                      onToggle={() => update(t.id, { done: !t.done })}
-                      onCycle={() => cyclePriority(t)}
+                      key={task._id ?? task.id}
+                      task={task}
+                      selected={selectedId === (task._id ?? task.id)}
+                      onSelect={() => setSelectedId(task._id ?? task.id)}
+                      onToggle={() => toggleTask(task._id ?? task.id)}
+                      onCycle={() => cyclePriority(task)}
+                      PRIORITY={PRIORITY}
+                      T={T}
+                      dueInfo={dueInfo}
                     />
                   ))}
                 </AnimatePresence>
               </ul>
 
+              {/* COMPLETED TASKS */}
               {done.length > 0 && (
-                <div>
-                  <div className="mb-2 mt-5 flex items-center justify-between">
+                <div className="pt-2">
+                  <div className="mb-2.5 flex items-center justify-between px-1">
                     <button
-                      onClick={() => setShowDone((s) => !s)}
-                      className={`flex items-center gap-1.5 text-sm font-medium ${c.muted}`}
+                      type="button"
+                      onClick={() => setShowDone((previous) => !previous)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        isDark
+                          ? "bg-white/[0.05] text-zinc-300 hover:bg-white/10"
+                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70"
+                      }`}
                     >
                       <ChevronDown
-                        size={15}
+                        size={14}
                         className={`transition-transform duration-200 ${
                           showDone ? "" : "-rotate-90"
                         }`}
                       />
                       Completed
-                      <span className="text-xs tabular-nums opacity-60">
+                      <span className="ml-0.5 tabular-nums opacity-70">
                         {done.length}
                       </span>
                     </button>
+
                     <button
+                      type="button"
                       onClick={clearDone}
-                      className={`text-xs font-medium transition hover:text-red-500 ${c.muted}`}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium transition hover:bg-red-500/10 hover:text-red-500 ${c.muted}`}
                     >
                       Clear completed
                     </button>
@@ -940,17 +996,23 @@ export default function Todo() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="space-y-2 overflow-hidden"
+                        transition={{ duration: 0.22, ease: "easeOut" }}
+                        className="space-y-2.5 overflow-hidden"
                       >
                         <AnimatePresence initial={false}>
-                          {done.map((t) => (
+                          {done.map((task) => (
                             <TaskRow
-                              key={t.id}
-                              task={t}
-                              selected={selectedId === t.id}
-                              onSelect={() => setSelectedId(t.id)}
-                              onToggle={() => update(t.id, { done: !t.done })}
-                              onCycle={() => cyclePriority(t)}
+                              key={task._id ?? task.id}
+                              task={task}
+                              selected={selectedId === (task._id ?? task.id)}
+                              onSelect={() =>
+                                setSelectedId(task._id ?? task.id)
+                              }
+                              onToggle={() => toggleTask(task._id ?? task.id)}
+                              onCycle={() => cyclePriority(task)}
+                              PRIORITY={PRIORITY}
+                              T={T}
+                              dueInfo={dueInfo}
                             />
                           ))}
                         </AnimatePresence>
@@ -964,15 +1026,27 @@ export default function Todo() {
         </div>
       </main>
 
-      {/* DETAILS */}
-      <AnimatePresence>
+      {/* TASK DETAILS PANEL */}
+
+      <AnimatePresence mode="wait">
         {selected && (
           <DetailPanel
-            key="detail"
+            key={selected._id ?? selected.id}
             task={selected}
-            onChange={(patch) => update(selected.id, patch)}
+            onChange={(patch) => editTask(selected._id ?? selected.id, patch)}
+            onToggleMyDay={() => toggleMyDay(selected._id ?? selected.id)}
+            onToggleTask={() => toggleTask(selected._id ?? selected.id)}
             onClose={() => setSelectedId(null)}
-            onDelete={() => removeTask(selected.id)}
+            onDelete={() => DeleteTask(selected._id ?? selected.id)}
+            ORDER={ORDER}
+            PRIORITY={PRIORITY}
+            T={T}
+            fmt={fmt}
+            onTogglePriority={(priority) =>
+              editTask(selected._id ?? selected.id, {
+                priority,
+              })
+            }
           />
         )}
       </AnimatePresence>

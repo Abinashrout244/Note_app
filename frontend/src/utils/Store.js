@@ -3,6 +3,7 @@ import UserSlice from "./UserSlice";
 import NoteSlice from "./NoteSlice";
 import ChatSlice from "./ChatSlice";
 import FolderSlice from "./FolderSlice";
+import TaskSlice from "./TaskSlice";
 
 const Store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ const Store = configureStore({
     note: NoteSlice,
     chat: ChatSlice,
     folder: FolderSlice,
+    task: TaskSlice,
   },
 });
 

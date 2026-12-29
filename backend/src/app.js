@@ -7,30 +7,32 @@ const DBConnection = require("./config/database");
 
 const app = express();
 
-app.use(express.json());
-app.use(cookieParser());
-
 const allowedOrigins = new Set(
   [process.env.CLIENT_URL, "http://localhost:5173", "http://localhost:8080"]
     .filter(Boolean)
     .map((origin) => origin.replace(/\/$/, "")),
 );
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Requests without an Origin header (for example, health checks) are allowed.
-      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) {
-        return callback(null, true);
-      }
-      return callback(new Error("Origin is not allowed by CORS"));
-    },
-    credentials: true,
-    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    optionsSuccessStatus: 204,
-  }),
-);
+const corsOptions = {
+  origin(origin, callback) {
+    // Requests without an Origin header (for example, health checks) are allowed.
+    if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin is not allowed by CORS"));
+  },
+  credentials: true,
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
+};
+
+// Handle browser preflight requests before parsers or route middleware run.
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
+app.use(express.json());
+app.use(cookieParser());
 
 // Routes
 const authRouter = require("./Routes/auth.route");
