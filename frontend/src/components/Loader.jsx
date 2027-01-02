@@ -12,16 +12,13 @@ const animationKeyframes = `
 `;
 
 const Loader = ({ text = "Loading workspace...", size = 96 }) => {
-  const { theme } = useContext(ThemeContext);
-  const isDark = theme === "Dark";
+  useContext(ThemeContext);
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center backdrop-blur-xl transition-colors duration-200 ${
-        isDark ? "bg-[#070709]/95" : "bg-[#0B0B0F]/85"
-      }`}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black transition-colors duration-200"
     >
       <style>{animationKeyframes}</style>
 
