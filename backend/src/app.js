@@ -41,6 +41,8 @@ const chatRouter = require("./Routes/chat.route");
 const taskRouter = require("./Routes/task.route");
 const { postRouter } = require("./Routes/post.route");
 const folderRouter = require("./Routes/folder.route");
+const urlRouter = require("./Routes/url.route");
+const redirectRouter = require("./Routes/redirect.routes");
 
 app.use("/api/auth", authRouter);
 app.use("/api/note", noteRouter);
@@ -48,6 +50,8 @@ app.use("/api/task", taskRouter);
 app.use("/api/msg", chatRouter);
 app.use("/api/community", postRouter);
 app.use("/api/folder", folderRouter);
+app.use("/api/url", urlRouter);
+app.use("/s", redirectRouter);
 
 // Health check
 app.get("/", (req, res) => {
